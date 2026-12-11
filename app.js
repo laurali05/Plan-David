@@ -201,7 +201,7 @@ function toggleExerciseExpress(dia, idx) {
   const routines = getRoutineStore();
   if (!routines[dia] || !routines[dia].bloques[idx]) return;
   routines[dia].bloques[idx].express = !routines[dia].bloques[idx].express;
-  localStorage.setItem('custom_routine_store', JSON.stringify(routines));
+  localStorage.setItem('david_custom_routine_store', JSON.stringify(routines));
   renderSession();
 }
 
@@ -311,9 +311,14 @@ function toggleApiKeyBox() {
 }
 
 function saveGeminiKey() {
-  const key = document.getElementById('geminiKeyInput').value.trim();
-  if (!key) return;
-  localStorage.setItem('gemini_api_key', key);
+  const input = document.getElementById('geminiKeyInput');
+  const key = (input ? input.value : '').trim();
+  if (!key) {
+    alert("Pega primero tu clave de Google AI Studio (empieza por AIza).");
+    return;
+  }
+  localStorage.setItem('david_gemini_api_key', key);
+  if (input) input.value = key;
   document.getElementById('apiKeyBox').classList.add('hidden');
 }
 
@@ -332,7 +337,7 @@ function getChatHistory() {
 
 function clearChatMessages() {
   if (confirm("¿Empezar una conversación limpia con Mochi?")) {
-    localStorage.removeItem('mochi_chat_history');
+    localStorage.removeItem('david_mochi_chat_history');
     renderChatMessages();
   }
 }
@@ -421,11 +426,12 @@ async function handleChatSubmit(e) {
   const userText = inputEl.value.trim();
   if (!userText) return;
 
-  const apiKey = localStorage.getItem('david_gemini_api_key');
-  if (!apiKey) {
-    document.getElementById('apiKeyBox').classList.remove('hidden');
-    return;
-  }
+  const apiKey = (localStorage.getItem('david_gemini_api_key') || '').trim();
+if (!apiKey) {
+  document.getElementById('apiKeyBox').classList.remove('hidden');
+  document.getElementById('geminiKeyInput')?.focus();
+  return;
+}
 
   const hist = getChatHistory();
   hist.push({ role: 'user', text: userText });
@@ -759,7 +765,7 @@ function addWeight() {
   const list = JSON.parse(localStorage.getItem('david_weight_log') || '[]');
   const fecha = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
   list.push({ fecha, peso: pesoVal, grasa: grasaVal });
-  localStorage.setItem('weight_log', JSON.stringify(list));
+  localStorage.setItem('david_weight_log', JSON.stringify(list));
 
   document.getElementById('weightInput').value = '';
   document.getElementById('fatInput').value = '';

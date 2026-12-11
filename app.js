@@ -312,14 +312,21 @@ function toggleApiKeyBox() {
 
 function saveGeminiKey() {
   const input = document.getElementById('geminiKeyInput');
+  const box = document.getElementById('apiKeyBox');
   const key = (input ? input.value : '').trim();
+
   if (!key) {
-    alert("Pega primero tu clave de Google AI Studio (empieza por AIza).");
+    alert("Pega primero tu clave de Google AI Studio.");
     return;
   }
-  localStorage.setItem('david_gemini_api_key', key);
-  if (input) input.value = key;
-  document.getElementById('apiKeyBox').classList.add('hidden');
+
+  try {
+    localStorage.setItem('david_gemini_api_key', key);
+    if (input) input.value = key;
+    if (box) box.classList.add('hidden');
+  } catch (err) {
+    alert("El navegador ha bloqueado guardar la clave en almacenamiento local.");
+  }
 }
 
 function getChatHistory() {
@@ -388,14 +395,10 @@ async function callGeminiModels(apiKey, systemPrompt, contentsArray) {
   let lastError = null;
 
   for (const model of modelsToTry) {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000);
-
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url, {
         method: 'POST',
-        signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           system_instruction: { parts: [{ text: systemPrompt }] },
@@ -404,16 +407,20 @@ async function callGeminiModels(apiKey, systemPrompt, contentsArray) {
         })
       });
 
-      clearTimeout(timeoutId);
       const data = await res.json();
-      if (!res.ok) throw new Error(data?.error?.message || `Error HTTP ${res.status}`);
+      if (!res.ok) {
+        throw new Error(data?.error?.message || `Error HTTP ${res.status}`);
+      }
 
-      const replyText = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
+      const replyText = data?.candidates?.[0]?.content?.parts
+        ?.map(p => p.text || '')
+        .join('')
+        .trim();
+
       if (replyText) return replyText;
       throw new Error("El modelo devolvió una respuesta vacía.");
     } catch (err) {
-      clearTimeout(timeoutId);
-      lastError = err.name === 'AbortError' ? new Error(`Tiempo agotado con ${model}.`) : err;
+      lastError = err;
     }
   }
   throw lastError;

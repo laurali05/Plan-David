@@ -92,10 +92,10 @@ let habitViewDate = new Date();
 let isExpressMode = false;
 
 function getUserSettings() {
-  let s = JSON.parse(localStorage.getItem('user_settings') || 'null');
+  let s = JSON.parse(localStorage.getItem('david_user_settings') || 'null');
   if (!s) {
     s = JSON.parse(JSON.stringify(DEFAULT_USER_SETTINGS));
-    localStorage.setItem('user_settings', JSON.stringify(s));
+    localStorage.setItem('david_user_settings', JSON.stringify(s));
   }
   return s;
 }
@@ -105,10 +105,10 @@ function getHabitsConfig() {
 }
 
 function getRoutineStore() {
-  let r = JSON.parse(localStorage.getItem('custom_routine_store') || 'null');
+  let r = JSON.parse(localStorage.getItem('david_custom_routine_store') || 'null');
   if (!r) {
     r = JSON.parse(JSON.stringify(DEFAULT_ROUTINE_TEMPLATE));
-    localStorage.setItem('custom_routine_store', JSON.stringify(r));
+    localStorage.setItem('david_custom_routine_store', JSON.stringify(r));
   }
   return r;
 }
@@ -124,7 +124,7 @@ function init() {
   document.getElementById('targetWeightSubtitle').textContent = `Meta volumen: ${s.targetKg} kg · Editable en ⚙️`;
   document.getElementById('daySelector').value = new Date().getDay();
 
-  const savedKey = localStorage.getItem('gemini_api_key');
+  const savedKey = localStorage.getItem('david_gemini_api_key');
   if (!savedKey) {
     document.getElementById('apiKeyBox').classList.remove('hidden');
   } else {
@@ -186,7 +186,7 @@ function saveUserSettings() {
     if (inp.value.trim()) s.habits[idx].label = inp.value.trim();
   });
 
-  localStorage.setItem('user_settings', JSON.stringify(s));
+  localStorage.setItem('david_user_settings', JSON.stringify(s));
   closeSettingsModal();
   init();
 }
@@ -253,7 +253,7 @@ function addExerciseToDay() {
     nota,
     express: routines[dia].bloques.length < 2
   });
-  localStorage.setItem('custom_routine_store', JSON.stringify(routines));
+  localStorage.setItem('david_custom_routine_store', JSON.stringify(routines));
 
   document.getElementById('newExName').value = '';
   document.getElementById('newExSets').value = '';
@@ -264,7 +264,7 @@ function addExerciseToDay() {
 function deleteExerciseFromDay(dia, idx) {
   const routines = getRoutineStore();
   routines[dia].bloques.splice(idx, 1);
-  localStorage.setItem('custom_routine_store', JSON.stringify(routines));
+  localStorage.setItem('david_custom_routine_store', JSON.stringify(routines));
   renderSession();
 }
 
@@ -289,14 +289,14 @@ function saveGeminiKey() {
 }
 
 function getChatHistory() {
-  let hist = JSON.parse(localStorage.getItem('mochi_chat_history') || 'null');
+  let hist = JSON.parse(localStorage.getItem('david_mochi_chat_history') || 'null');
   if (!hist || hist.length === 0) {
     const name = getUserSettings().userName;
     hist = [{
       role: "model",
       text: `¡Buenas ${name}! Soy **Mochi** 🤖✨ Aquí tienes tu plan Push/Pull/Legs + día de carrera listo para subir hacia esos 74 kg. Cuéntame qué tal fue el entreno o si necesitas ajustar algo.`
     }];
-    localStorage.setItem('mochi_chat_history', JSON.stringify(hist));
+    localStorage.setItem('david_mochi_chat_history', JSON.stringify(hist));
   }
   return hist;
 }
@@ -392,7 +392,7 @@ async function handleChatSubmit(e) {
   const userText = inputEl.value.trim();
   if (!userText) return;
 
-  const apiKey = localStorage.getItem('gemini_api_key');
+  const apiKey = localStorage.getItem('david_gemini_api_key');
   if (!apiKey) {
     document.getElementById('apiKeyBox').classList.remove('hidden');
     return;
@@ -400,7 +400,7 @@ async function handleChatSubmit(e) {
 
   const hist = getChatHistory();
   hist.push({ role: 'user', text: userText });
-  localStorage.setItem('mochi_chat_history', JSON.stringify(hist));
+  localStorage.setItem('david_mochi_chat_history', JSON.stringify(hist));
   inputEl.value = '';
   renderChatMessages();
 
@@ -441,10 +441,10 @@ Responde en español, con tono cercano, directo y enfocado en hipertrofia, sobre
   try {
     const reply = await callGeminiModels(apiKey, systemPrompt, recentTurns);
     hist.push({ role: 'model', text: reply });
-    localStorage.setItem('mochi_chat_history', JSON.stringify(hist.slice(-30)));
+    localStorage.setItem('david_mochi_chat_history', JSON.stringify(hist.slice(-30)));
   } catch (err) {
     hist.push({ role: 'model', text: `⚠️ No pude conectar con Gemini (${err.message}). Revisa tu clave en 🔑.` });
-    localStorage.setItem('mochi_chat_history', JSON.stringify(hist));
+    localStorage.setItem('david_mochi_chat_history', JSON.stringify(hist));
   } finally {
     btnSend.disabled = false;
     renderChatMessages();
@@ -452,7 +452,7 @@ Responde en español, con tono cercano, directo y enfocado en hipertrofia, sobre
 }
 
 function getHabitsLog() {
-  return JSON.parse(localStorage.getItem('habits_log') || '{}');
+  return JSON.parse(localStorage.getItem('david_habits_log') || '{}');
 }
 
 function toggleHabit(dateStr, habitId) {
@@ -462,7 +462,7 @@ function toggleHabit(dateStr, habitId) {
   if (idx === -1) log[dateStr].push(habitId);
   else log[dateStr].splice(idx, 1);
 
-  localStorage.setItem('habits_log', JSON.stringify(log));
+  localStorage.setItem('david_habits_log', JSON.stringify(log));
   renderTodayHabits();
   renderHabitMatrix();
   renderHabitRewards();
@@ -606,10 +606,10 @@ function getISOWeekKey(date) {
 function getWildcardData() {
   const now = new Date();
   const monthKey = `${now.getFullYear()}-${now.getMonth() + 1}`;
-  let data = JSON.parse(localStorage.getItem('wildcards_data') || 'null');
+  let data = JSON.parse(localStorage.getItem('david_wildcards_data') || 'null');
   if (!data || data.month !== monthKey) {
     data = { month: monthKey, usedDates: [] };
-    localStorage.setItem('wildcards_data', JSON.stringify(data));
+    localStorage.setItem('david_wildcards_data', JSON.stringify(data));
   }
   return data;
 }
@@ -652,7 +652,7 @@ function useWildcard() {
   const usedThisWeek = data.usedDates.filter(d => getISOWeekKey(new Date(d)) === currentWeek).length;
   if (data.usedDates.length < 2 && usedThisWeek < 1 && !data.usedDates.includes(todayStr)) {
     data.usedDates.push(todayStr);
-    localStorage.setItem('wildcards_data', JSON.stringify(data));
+    localStorage.setItem('david_wildcards_data', JSON.stringify(data));
     renderWildcards();
   }
 }
@@ -660,13 +660,13 @@ function useWildcard() {
 function resetWildcards() {
   if (confirm("¿Reiniciar los 2 comodines del mes?")) {
     const now = new Date();
-    localStorage.setItem('wildcards_data', JSON.stringify({ month: `${now.getFullYear()}-${now.getMonth() + 1}`, usedDates: [] }));
+    localStorage.setItem('david_wildcards_data', JSON.stringify({ month: `${now.getFullYear()}-${now.getMonth() + 1}`, usedDates: [] }));
     renderWildcards();
   }
 }
 
 function getWeightGoals() {
-  return JSON.parse(localStorage.getItem('weight_goals_list') || '[]');
+  return JSON.parse(localStorage.getItem('david_weight_goals_list') || '[]');
 }
 
 function addCustomWeightGoal() {
@@ -676,7 +676,7 @@ function addCustomWeightGoal() {
 
   const goals = getWeightGoals();
   goals.push({ kg, reward, done: false });
-  localStorage.setItem('weight_goals_list', JSON.stringify(goals));
+  localStorage.setItem('david_weight_goals_list', JSON.stringify(goals));
 
   document.getElementById('newGoalKg').value = '';
   document.getElementById('newGoalReward').value = '';
@@ -686,14 +686,14 @@ function addCustomWeightGoal() {
 function toggleWeightGoal(idx) {
   const goals = getWeightGoals();
   goals[idx].done = !goals[idx].done;
-  localStorage.setItem('weight_goals_list', JSON.stringify(goals));
+  localStorage.setItem('david_weight_goals_list', JSON.stringify(goals));
   renderWeightGoals();
 }
 
 function deleteWeightGoal(idx) {
   const goals = getWeightGoals();
   goals.splice(idx, 1);
-  localStorage.setItem('weight_goals_list', JSON.stringify(goals));
+  localStorage.setItem('david_weight_goals_list', JSON.stringify(goals));
   renderWeightGoals();
 }
 
@@ -727,7 +727,7 @@ function addWeight() {
   const grasaVal = grasaRaw !== '' ? parseFloat(grasaRaw) : null;
   if (!pesoVal || pesoVal < 30 || pesoVal > 200) return;
 
-  const list = JSON.parse(localStorage.getItem('weight_log') || '[]');
+  const list = JSON.parse(localStorage.getItem('david_weight_log') || '[]');
   const fecha = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
   list.push({ fecha, peso: pesoVal, grasa: grasaVal });
   localStorage.setItem('weight_log', JSON.stringify(list));
@@ -738,14 +738,14 @@ function addWeight() {
 }
 
 function deleteWeight(idx) {
-  const list = JSON.parse(localStorage.getItem('weight_log') || '[]');
+  const list = JSON.parse(localStorage.getItem('david_weight_log') || '[]');
   list.splice(idx, 1);
-  localStorage.setItem('weight_log', JSON.stringify(list));
+  localStorage.setItem('david_weight_log', JSON.stringify(list));
   renderChart();
 }
 
 function renderChart() {
-  const list = JSON.parse(localStorage.getItem('weight_log') || '[]');
+  const list = JSON.parse(localStorage.getItem('david_weight_log') || '[]');
   const targetKg = getUserSettings().targetKg;
   const listEl = document.getElementById('weightList');
 
@@ -848,7 +848,7 @@ function exportData() {
     custom_routine_store: getRoutineStore(),
     wildcards_data: getWildcardData(),
     habits_log: getHabitsLog(),
-    weight_log: JSON.parse(localStorage.getItem('weight_log') || '[]'),
+    weight_log: JSON.parse(localStorage.getItem('david_weight_log') || '[]'),
     weight_goals_list: getWeightGoals(),
     mochi_chat_history: getChatHistory()
   };
@@ -866,13 +866,13 @@ function importData(event) {
   reader.onload = function(e) {
     try {
       const data = JSON.parse(e.target.result);
-      if (data.user_settings) localStorage.setItem('user_settings', JSON.stringify(data.user_settings));
-      if (data.custom_routine_store) localStorage.setItem('custom_routine_store', JSON.stringify(data.custom_routine_store));
-      if (data.wildcards_data) localStorage.setItem('wildcards_data', JSON.stringify(data.wildcards_data));
-      if (data.habits_log) localStorage.setItem('habits_log', JSON.stringify(data.habits_log));
-      if (data.weight_log) localStorage.setItem('weight_log', JSON.stringify(data.weight_log));
-      if (data.weight_goals_list) localStorage.setItem('weight_goals_list', JSON.stringify(data.weight_goals_list));
-      if (data.mochi_chat_history) localStorage.setItem('mochi_chat_history', JSON.stringify(data.mochi_chat_history));
+      if (data.user_settings) localStorage.setItem('david_user_settings', JSON.stringify(data.user_settings));
+      if (data.custom_routine_store) localStorage.setItem('david_custom_routine_store', JSON.stringify(data.custom_routine_store));
+      if (data.wildcards_data) localStorage.setItem('david_wildcards_data', JSON.stringify(data.wildcards_data));
+      if (data.habits_log) localStorage.setItem('david_habits_log', JSON.stringify(data.habits_log));
+      if (data.weight_log) localStorage.setItem('david_weight_log', JSON.stringify(data.weight_log));
+      if (data.weight_goals_list) localStorage.setItem('david_weight_goals_list', JSON.stringify(data.weight_goals_list));
+      if (data.mochi_chat_history) localStorage.setItem('david_mochi_chat_history', JSON.stringify(data.mochi_chat_history));
       init();
       alert("Copia de seguridad restaurada.");
     } catch (err) {

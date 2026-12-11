@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
@@ -34,6 +34,10 @@
       <button type="button" class="tab-btn" data-tab="entreno" onclick="switchTab('entreno', this)">
         <span class="tab-icon">💪</span>
         <span>Entreno</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="horario" onclick="switchTab('horario', this)">
+        <span class="tab-icon">🗓️</span>
+        <span>Horario</span>
       </button>
       <button type="button" class="tab-btn" data-tab="progreso" onclick="switchTab('progreso', this)">
         <span class="tab-icon">📈</span>
@@ -60,6 +64,9 @@
         <button type="button" id="btnUseWildcard" class="btn-soft" onclick="useWildcard()">Usar comodín hoy</button>
         <button type="button" class="btn-ghost" onclick="resetWildcards()" title="Reiniciar mes">↺</button>
       </div>
+      <button type="button" id="btnExamModeHome" class="btn-express" style="width:100%; margin-top:0.5rem;" onclick="toggleExamMode()">
+        🎓 Modo Exámenes: OFF (2 entrenos/sem sin gastar comodines)
+      </button>
     </section>
 
     <section class="habits-today-card">
@@ -118,7 +125,73 @@
   </main>
 
   <!-- ========================================== -->
-  <!-- PESTAÑA 3: PROGRESO (MAPA Y GRÁFICA)       -->
+  <!-- PESTAÑA 3: HORARIO (AUTO-PLANIFICADOR)     -->
+  <!-- ========================================== -->
+  <main id="view-horario" class="hidden">
+    <section class="chart-card">
+      <div class="habit-board-header">
+        <div>
+          <h2 class="chart-title">🗓️ Horario semanal inteligente</h2>
+          <p class="chart-subtitle">Añade tus compromisos y tus entrenos y paseos se encajan solos</p>
+        </div>
+        <div style="display:flex; gap:0.4rem; flex-wrap:wrap; justify-content:flex-end;">
+          <button type="button" id="btnExamMode" class="btn-express" onclick="toggleExamMode()">🎓 Modo Exámenes</button>
+          <button type="button" class="btn-ghost" onclick="clearWeekEvents()" title="Limpiar semana">🗑️ Limpiar</button>
+        </div>
+      </div>
+
+      <div class="cal-add-box">
+        <div class="cal-form-grid">
+          <select id="calDaySelect" aria-label="Día de la semana">
+            <option value="1">Lunes</option>
+            <option value="2">Martes</option>
+            <option value="3">Miércoles</option>
+            <option value="4">Jueves</option>
+            <option value="5">Viernes</option>
+            <option value="6">Sábado</option>
+            <option value="0">Domingo</option>
+          </select>
+
+          <select id="calCategorySelect" aria-label="Tipo de bloque">
+            <option value="clase">🎓 Clase / Trabajo</option>
+            <option value="estudio">📚 Estudio</option>
+            <option value="casa">🏠 Casa / Comidas</option>
+            <option value="paseo">🚶‍♀️ Pasos / Paseo</option>
+            <option value="plan">✨ Plan / Viaje</option>
+          </select>
+
+          <div class="cal-time-pair">
+            <input type="time" id="calStartTime" value="09:00" aria-label="Hora inicio">
+            <span>–</span>
+            <input type="time" id="calEndTime" value="11:00" aria-label="Hora fin">
+          </div>
+        </div>
+
+        <div class="cal-title-row">
+          <input type="text" id="calEventTitle" placeholder="Ej. Clase, Estudio, Comida..." onkeydown="if(event.key==='Enter'){event.preventDefault();addCalendarEvent();}">
+          <button type="button" class="btn-primary btn-sm" onclick="addCalendarEvent()">+ Añadir</button>
+        </div>
+      </div>
+
+      <div class="chart-legend" style="margin-bottom: 0.65rem;">
+        <span class="legend-item"><span class="legend-dot" style="background:#7C3AED;"></span> Clase/Trabajo</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#2563EB;"></span> Estudio</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#059669;"></span> Casa/Comida</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#0891B2;"></span> Paseo</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#DB2777;"></span> Plan</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#EA580C;"></span> Entreno</span>
+      </div>
+
+      <div class="week-grid-scroll">
+        <div id="weekScheduleGrid" class="week-schedule-grid"></div>
+      </div>
+
+      <div id="bestSlotResult" class="best-slot-box" style="margin-top: 0.85rem;"></div>
+    </section>
+  </main>
+
+  <!-- ========================================== -->
+  <!-- PESTAÑA 4: PROGRESO (MAPA Y GRÁFICA)       -->
   <!-- ========================================== -->
   <main id="view-progreso" class="hidden">
     <section class="chart-card" style="margin-bottom: 1rem;">
@@ -173,7 +246,7 @@
   </main>
 
   <!-- ========================================== -->
-  <!-- PESTAÑA 4: PREMIOS Y RECOMPENSAS           -->
+  <!-- PESTAÑA 5: PREMIOS Y RECOMPENSAS           -->
   <!-- ========================================== -->
   <main id="view-premios" class="hidden">
     <section class="chart-card" style="margin-bottom: 1rem;">
@@ -242,7 +315,7 @@
 
       <div class="settings-group">
         <label class="mini-title" for="customPlanNotes">Tu objetivo / rutina (contexto para Mochi)</label>
-        <textarea id="customPlanNotes" rows="3" placeholder="Ej. Entreno fuerza 4 días en el gimnasio..."></textarea>
+        <textarea id="customPlanNotes" rows="3" placeholder="Ej. Entreno fuerza 3 días en el gimnasio..."></textarea>
       </div>
 
       <button type="button" class="btn-primary" style="width:100%;" onclick="saveUserSettings()">Guardar cambios ✓</button>
@@ -324,7 +397,7 @@
     </button>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

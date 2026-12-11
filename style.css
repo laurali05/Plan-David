@@ -98,21 +98,21 @@ body {
   background: transparent;
   color: var(--text-muted);
   border: none;
-  padding: 0.45rem 0.8rem;
+  padding: 0.45rem 0.7rem;
   border-radius: 9px;
   font-family: inherit;
   font-weight: 700;
-  font-size: 0.84rem;
+  font-size: 0.8rem;
   cursor: pointer;
   transition: all 0.2s ease;
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.3rem;
   touch-action: manipulation;
 }
 
 .tab-icon {
-  font-size: 0.92rem;
+  font-size: 0.9rem;
 }
 
 .tab-btn.active {
@@ -139,7 +139,7 @@ body {
     -webkit-backdrop-filter: blur(12px);
     border-top: 1px solid var(--border);
     border-radius: 0;
-    padding: 0.45rem 0.6rem calc(0.45rem + env(safe-area-inset-bottom)) 0.6rem;
+    padding: 0.45rem 0.4rem calc(0.45rem + env(safe-area-inset-bottom)) 0.4rem;
     justify-content: space-around;
     box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.04);
   }
@@ -148,8 +148,8 @@ body {
     flex: 1;
     flex-direction: column;
     gap: 0.15rem;
-    padding: 0.4rem 0.15rem;
-    font-size: 0.72rem;
+    padding: 0.38rem 0.1rem;
+    font-size: 0.68rem;
     border-radius: 10px;
   }
 
@@ -177,7 +177,8 @@ body {
 select,
 input[type="text"],
 input[type="number"],
-input[type="password"] {
+input[type="password"],
+input[type="time"] {
   width: 100%;
   background: var(--surface);
   color: var(--text);
@@ -498,6 +499,246 @@ textarea:focus {
   grid-template-columns: 1fr 115px;
   gap: 0.45rem;
   margin-bottom: 0.45rem;
+}
+
+/* ========================================== */
+/* CALENDARIO SEMANAL TIPO AGENDA / GOOGLE    */
+/* ========================================== */
+.cal-add-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.65rem;
+  margin-bottom: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cal-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+@media (max-width: 560px) {
+  .cal-form-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .cal-time-pair {
+    grid-column: span 2;
+    justify-content: center;
+  }
+}
+
+.cal-form-grid select,
+.cal-time-pair input[type="time"],
+.cal-title-row input[type="text"] {
+  padding: 0.48rem 0.6rem;
+  font-size: 0.82rem;
+  box-shadow: none;
+}
+
+.cal-time-pair {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.cal-time-pair input[type="time"] {
+  width: auto;
+}
+
+.cal-title-row {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.cal-title-row input[type="text"] {
+  flex: 1;
+}
+
+.week-grid-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.week-schedule-grid {
+  min-width: 640px;
+  display: flex;
+  flex-direction: column;
+}
+
+.week-grid-header {
+  display: grid;
+  grid-template-columns: 46px repeat(7, 1fr);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.week-grid-corner {
+  border-right: 1px solid var(--border);
+}
+
+.week-day-col-header {
+  padding: 0.5rem 0.25rem;
+  text-align: center;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--text);
+  border-right: 1px solid var(--border);
+}
+
+.week-day-col-header:last-child {
+  border-right: none;
+}
+
+.week-day-col-header.is-today {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.week-grid-body {
+  display: grid;
+  grid-template-columns: 46px repeat(7, 1fr);
+}
+
+.week-hours-axis {
+  position: relative;
+  border-right: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.week-hour-label {
+  position: relative;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: right;
+  padding-right: 0.35rem;
+  transform: translateY(-0.45rem);
+}
+
+.week-day-column {
+  position: relative;
+  border-right: 1px solid var(--border);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--hour-px, 52px) - 1px),
+    #E5ECF3 calc(var(--hour-px, 52px) - 1px),
+    #E5ECF3 var(--hour-px, 52px)
+  );
+}
+
+.week-day-column:last-child {
+  border-right: none;
+}
+
+.cal-block {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  border-radius: 7px;
+  padding: 0.18rem 0.34rem;
+  font-size: 0.68rem;
+  line-height: 1.18;
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  color: #1E293B;
+  box-shadow: 0 1px 3px rgba(30, 41, 59, 0.06);
+  transition: transform 0.12s ease;
+  z-index: 1;
+}
+
+.cal-block:hover {
+  transform: scale(1.015);
+  z-index: 3;
+}
+
+.cal-block.cat-clase {
+  background: #F3E8FF;
+  border-left: 3.5px solid #7C3AED;
+}
+
+.cal-block.cat-estudio {
+  background: #DBEAFE;
+  border-left: 3.5px solid #2563EB;
+}
+
+.cal-block.cat-casa {
+  background: #D1FAE5;
+  border-left: 3.5px solid #059669;
+}
+
+.cal-block.cat-paseo {
+  background: #CFFAFE;
+  border-left: 3.5px solid #0891B2;
+}
+
+.cal-block.cat-plan {
+  background: #FCE7F3;
+  border-left: 3.5px solid #DB2777;
+}
+
+.cal-block.cat-entreno {
+  background: #FFEDD5;
+  border-left: 3.5px solid #EA580C;
+}
+
+.cal-block-time {
+  display: block;
+  font-size: 0.58rem;
+  font-weight: 800;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+.cal-block-title {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.best-slot-box {
+  background: var(--sage-soft);
+  border: 1px solid #B6DEC9;
+  color: var(--text);
+  border-radius: 12px;
+  padding: 0.85rem 0.95rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.best-slot-title {
+  font-weight: 800;
+  color: var(--sage);
+  margin-bottom: 0.3rem;
+}
+
+.best-slot-box ul {
+  margin: 0.35rem 0 0.2rem 1.15rem;
+}
+
+.best-slot-box li {
+  margin-bottom: 0.25rem;
 }
 
 /* Progreso y Premios */

@@ -67,6 +67,7 @@ const DEFAULT_ROUTINE_TEMPLATE = {
   6: { // SÁBADO: DÍA DE CORRER (CARDIO SUAVE)
     titulo: "Carrera · Rodaje Suave (Volumen)",
     esGym: false,
+    esCarrera: true,
     bloques: [
       { nombre: "1. Calentamiento", objetivo: "5 min", nota: "Caminata rápida y movilidad de tobillo/cadera", express: true },
       { nombre: "2. Trote continuo suave", objetivo: "25 - 30 min", nota: "Ritmo cómodo (que permita hablar) para no interferir con la ganancia muscular", express: true },
@@ -88,8 +89,19 @@ const DEFAULT_HABIT_REWARDS = [
   { id: "r3", type: "points",  target: 115, title: "Premio grande del mes", claimed: false }
 ];
 
+const CAL_DAYS_ORDER = [
+  { id: 1, short: "Lun", full: "Lunes" },
+  { id: 2, short: "Mar", full: "Martes" },
+  { id: 3, short: "Mié", full: "Miércoles" },
+  { id: 4, short: "Jue", full: "Jueves" },
+  { id: 5, short: "Vie", full: "Viernes" },
+  { id: 6, short: "Sáb", full: "Sábado" },
+  { id: 0, short: "Dom", full: "Domingo" }
+];
+
 let habitViewDate = new Date();
 let isExpressMode = false;
+let isExamMode = localStorage.getItem('david_exam_mode') === 'true';
 
 function getUserSettings() {
   let s = JSON.parse(localStorage.getItem('david_user_settings') || 'null');
@@ -118,6 +130,31 @@ function getTodayStr() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
+function updateExamModeUI() {
+  const btnHorario = document.getElementById('btnExamMode');
+  const btnHome = document.getElementById('btnExamModeHome');
+
+  if (btnHorario) {
+    btnHorario.classList.toggle('active', isExamMode);
+    btnHorario.textContent = isExamMode ? '🎓 Modo Exámenes: ON' : '🎓 Modo Exámenes';
+  }
+  if (btnHome) {
+    btnHome.classList.toggle('active', isExamMode);
+    btnHome.textContent = isExamMode
+      ? '🎓 Modo Exámenes: ON (2 entrenos/sem · Comodines a salvo)'
+      : '🎓 Modo Exámenes: OFF (2 entrenos/sem sin gastar comodines)';
+  }
+}
+
+function toggleExamMode() {
+  isExamMode = !isExamMode;
+  localStorage.setItem('david_exam_mode', String(isExamMode));
+  updateExamModeUI();
+  renderWildcards();
+  renderSession();
+  recalculateAutoWorkouts(true);
+}
+
 function init() {
   const s = getUserSettings();
   document.getElementById('appMainTitle').textContent = `Plan de ${s.userName}`;
@@ -133,7 +170,9 @@ function init() {
 
   renderTodayHabits();
   renderWildcards();
+  updateExamModeUI();
   renderSession();
+  renderWeeklyCalendar();
   renderChatMessages();
   renderHabitMatrix();
   renderHabitRewards();
@@ -147,10 +186,13 @@ function switchTab(tab, btn) {
 
   document.getElementById('view-hoy').classList.toggle('hidden', tab !== 'hoy');
   document.getElementById('view-entreno').classList.toggle('hidden', tab !== 'entreno');
+  document.getElementById('view-horario').classList.toggle('hidden', tab !== 'horario');
   document.getElementById('view-progreso').classList.toggle('hidden', tab !== 'progreso');
   document.getElementById('view-premios').classList.toggle('hidden', tab !== 'premios');
 
-  if (tab === 'progreso') {
+  if (tab === 'horario') {
+    renderWeeklyCalendar();
+  } else if (tab === 'progreso') {
     renderHabitMatrix();
     renderChart();
   } else if (tab === 'premios') {
@@ -205,10 +247,70 @@ function toggleExerciseExpress(dia, idx) {
   renderSession();
 }
 
+// Construye una sesión Full Body basada en las rutinas reales de Push (1), Pull (3) y Legs (5) de David
+function buildExamFullBodyPlan() {
+  const store = getRoutineStore();
+  const pushBloques = store[1]?.bloques || [];
+  const pullBloques = store[3]?.bloques || [];
+  const legsBloques = store[5]?.bloques || [];
+
+  const pickTopFromDay = (bloques, count, excludeNames = new Set()) => {
+    const disponibles = bloques.filter(b => !excludeNames.has(b.nombre.toLowerCase()));
+    const prioritarios = disponibles.filter(b => b.express);
+    const secundarios = disponibles.filter(b => !b.express);
+    return [...prioritarios, ...secundarios].slice(0, count);
+  };
+
+  const elegidos = [];
+  const usados = new Set();
+
+  pickTopFromDay(pushBloques, 2, usados).forEach(b => {
+    usados.add(b.nombre.toLowerCase());
+    elegidos.push({ ...b, express: true, nota: `${b.nota} · Push` });
+  });
+
+  pickTopFromDay(pullBloques, 2, usados).forEach(b => {
+    usados.add(b.nombre.toLowerCase());
+    elegidos.push({ ...b, express: true, nota: `${b.nota} · Pull` });
+  });
+
+  pickTopFromDay(legsBloques, 2, usados).forEach(b => {
+    usados.add(b.nombre.toLowerCase());
+    elegidos.push({ ...b, express: true, nota: `${b.nota} · Legs` });
+  });
+
+  const bloquesFinales = isExpressMode
+    ? [elegidos[0], elegidos[2], elegidos[4]].filter(Boolean)
+    : elegidos;
+
+  return {
+    titulo: "Gimnasio · Full Body PPL (Modo Exámenes)",
+    esGym: true,
+    esFullBodyExamenes: true,
+    bloques: bloquesFinales
+  };
+}
+
+function getPlanForDay(dia) {
+  const routines = getRoutineStore();
+  if (isExamMode) {
+    if (dia === 3) return buildExamFullBodyPlan();
+    if (dia === 6) return routines[6];
+    return {
+      titulo: "Modo Exámenes · Estudio y Pasos",
+      esGym: false,
+      bloques: [
+        { nombre: "Prioridad académica", objetivo: "Sin gastar comodín", nota: "Semana reducida a 2 entrenamientos (1 Full Body + 1 rodaje suave)" },
+        { nombre: "Pasos + Creatina + Proteína", objetivo: "8.000 - 10.000 pasos", nota: "Mantén pasos repartidos, 5g creatina y ~125g proteína" }
+      ]
+    };
+  }
+  return routines[dia];
+}
+
 function renderSession() {
   const dia = parseInt(document.getElementById('daySelector').value);
-  const routines = getRoutineStore();
-  const plan = routines[dia];
+  const plan = getPlanForDay(dia);
   const container = document.getElementById('sessionContainer');
   const badge = document.getElementById('sessionBadge');
   const btnExpress = document.getElementById('btnExpress');
@@ -227,15 +329,16 @@ function renderSession() {
   badge.className = plan.esGym ? 'session-badge' : 'session-badge run-badge';
   if (quickTitle) quickTitle.textContent = finalTitle;
 
-  // Guardamos el índice real para que al borrar o marcar ⚡ no falle en Modo Express
   const bloquesConIndice = plan.bloques.map((b, realIdx) => ({ ...b, realIdx }));
-  const bloquesMostrar = (plan.esGym && isExpressMode)
+  const bloquesMostrar = (plan.esGym && isExpressMode && !plan.esFullBodyExamenes)
     ? bloquesConIndice.filter(b => b.express)
     : bloquesConIndice;
 
+  const canEditExercises = plan.esGym && !plan.esFullBodyExamenes;
+
   const expressBanner = (plan.esGym && isExpressMode)
     ? `<div style="background:var(--accent-soft); color:var(--accent); padding:0.65rem 0.9rem; border-radius:12px; font-size:0.78rem; font-weight:700; margin-bottom:0.75rem;">
-         ⚡ Selección clave activa: haz 3 series efectivas por ejercicio con 90s-2m de descanso. Toca ⚡ en modo normal para elegir qué ejercicios entran aquí.
+         ⚡ Selección clave activa: haz 3 series efectivas por ejercicio con 90s-2m de descanso.
        </div>`
     : '';
 
@@ -247,7 +350,7 @@ function renderSession() {
       </div>
       <div style="display:flex; align-items:center; gap:0.35rem;">
         <span class="guide-pill ${!plan.esGym ? 'run-pill' : ''}">${b.objetivo}</span>
-        ${plan.esGym ? `
+        ${canEditExercises ? `
           <button type="button"
             onclick="toggleExerciseExpress(${dia}, ${b.realIdx})"
             title="${b.express ? 'Incluido en Modo Express' : 'Añadir a Modo Express'}"
@@ -255,7 +358,7 @@ function renderSession() {
             ⚡
           </button>
         ` : ''}
-        <button type="button" class="del-btn" onclick="deleteExerciseFromDay(${dia}, ${b.realIdx})" title="Eliminar">✕</button>
+        ${canEditExercises ? `<button type="button" class="del-btn" onclick="deleteExerciseFromDay(${dia}, ${b.realIdx})" title="Eliminar">✕</button>` : ''}
       </div>
     </div>
   `).join('');
@@ -288,6 +391,7 @@ function addExerciseToDay() {
   document.getElementById('newExSets').value = '';
   document.getElementById('newExNote').value = '';
   renderSession();
+  recalculateAutoWorkouts(false);
 }
 
 function deleteExerciseFromDay(dia, idx) {
@@ -295,6 +399,7 @@ function deleteExerciseFromDay(dia, idx) {
   routines[dia].bloques.splice(idx, 1);
   localStorage.setItem('david_custom_routine_store', JSON.stringify(routines));
   renderSession();
+  recalculateAutoWorkouts(false);
 }
 
 function toggleChatDrawer() {
@@ -434,11 +539,11 @@ async function handleChatSubmit(e) {
   if (!userText) return;
 
   const apiKey = (localStorage.getItem('david_gemini_api_key') || '').trim();
-if (!apiKey) {
-  document.getElementById('apiKeyBox').classList.remove('hidden');
-  document.getElementById('geminiKeyInput')?.focus();
-  return;
-}
+  if (!apiKey) {
+    document.getElementById('apiKeyBox').classList.remove('hidden');
+    document.getElementById('geminiKeyInput')?.focus();
+    return;
+  }
 
   const hist = getChatHistory();
   hist.push({ role: 'user', text: userText });
@@ -463,11 +568,12 @@ if (!apiKey) {
   const sesionHoy = document.getElementById('sessionBadge').textContent;
   const comodinesRestantes = Math.max(0, 2 - getWildcardData().usedDates.length);
 
-const systemPrompt = `Eres Mochi, un coach personal cercano, práctico y directo para ${s.userName}.
+  const systemPrompt = `Eres Mochi, un coach personal cercano, práctico y directo para ${s.userName}.
 Contexto: ${s.coachContext}
-Su sistema tiene 6 hábitos diarios (entreno, ~125g proteína, 5g creatina, pasos, superávit calórico y descanso), un Modo Express de 30 min para días con poco tiempo y 2 comodines al mes (máx. 1/semana).
+Su sistema tiene 6 hábitos diarios (entreno, ~125g proteína, 5g creatina, pasos, superávit calórico y descanso), un Modo Express de 30 min para días con poco tiempo, un Modo Exámenes que reduce la semana a 2 entrenamientos (1 Full Body + 1 rodaje suave) sin gastar comodines y manteniendo los pasos, y 2 comodines al mes (máx. 1/semana).
 
 CONTEXTO ACTUAL DE HOY (${todayStr}):
+- Modo Exámenes activo: ${isExamMode ? 'SÍ (2 entrenos/semana sin gastar comodines)' : 'NO'}
 - Sesión programada: ${sesionHoy}
 - Comodines restantes este mes: ${comodinesRestantes}/2
 - Hábitos cumplidos hoy (${hechos.length}/6): ${hechos.length ? hechos.join(', ') : 'Ninguno aún'}
@@ -683,7 +789,9 @@ function renderWildcards() {
   } else {
     btn.textContent = "Usar comodín hoy";
     btn.disabled = false;
-    statusEl.textContent = `Usados esta semana: ${usedThisWeek}/1 · Máx. 1 por semana.`;
+    statusEl.textContent = isExamMode
+      ? `🎓 Modo Exámenes activo: semana de 2 entrenos sin gastar comodines (${usedThisWeek}/1 usados).`
+      : `Usados esta semana: ${usedThisWeek}/1 · Máx. 1 por semana.`;
   }
 }
 
@@ -884,14 +992,529 @@ function renderChart() {
   }
 }
 
+// ==========================================
+// 10. CALENDARIO SEMANAL CON AUTO-ENCAJE IA
+// ==========================================
+const CAL_START_HOUR = 7;
+const CAL_END_HOUR = 23;
+const CAL_PX_PER_HOUR = 52;
+const SCHEDULE_ALGO_VERSION = 'david_v1_exam_steps';
+let aiScheduleDebounceTimer = null;
+
+function getWeekCalendarEvents() {
+  return JSON.parse(localStorage.getItem('david_week_calendar_events') || '{}');
+}
+
+function saveWeekCalendarEvents(eventsObj) {
+  localStorage.setItem('david_week_calendar_events', JSON.stringify(eventsObj));
+}
+
+function getAutoWorkoutsStore() {
+  return JSON.parse(localStorage.getItem('david_auto_workouts') || '{}');
+}
+
+function parseTimeToHours(timeStr) {
+  const [hh, mm] = (timeStr || '09:00').split(':').map(Number);
+  return (isNaN(hh) ? 9 : hh) + ((isNaN(mm) ? 0 : mm) / 60);
+}
+
+function formatHoursToTime(decHours) {
+  const clamped = Math.max(CAL_START_HOUR, Math.min(CAL_END_HOUR, decHours));
+  const totalMins = Math.round(clamped * 60);
+  const hh = Math.floor(totalMins / 60);
+  const mm = totalMins % 60;
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+function addCalendarEvent() {
+  const daySelect = document.getElementById('calDaySelect');
+  const catSelect = document.getElementById('calCategorySelect');
+  const startInput = document.getElementById('calStartTime');
+  const endInput = document.getElementById('calEndTime');
+  const titleInput = document.getElementById('calEventTitle');
+
+  const dayId = daySelect ? parseInt(daySelect.value, 10) : 1;
+  const category = catSelect ? catSelect.value : 'clase';
+  const start = (startInput && startInput.value) || '09:00';
+  const end = (endInput && endInput.value) || '11:00';
+  const title = titleInput ? titleInput.value.trim() : '';
+
+  if (!title) return;
+  if (parseTimeToHours(end) <= parseTimeToHours(start)) {
+    alert("La hora de fin debe ser posterior a la hora de inicio.");
+    return;
+  }
+
+  const store = getWeekCalendarEvents();
+  if (!store[dayId]) store[dayId] = [];
+
+  store[dayId].push({ start, end, title, category });
+  store[dayId].sort((a, b) => a.start.localeCompare(b.start));
+
+  saveWeekCalendarEvents(store);
+  if (titleInput) titleInput.value = '';
+  recalculateAutoWorkouts(true);
+}
+
+function deleteCalendarEvent(dayId, idx) {
+  const store = getWeekCalendarEvents();
+  if (!store[dayId] || !store[dayId][idx]) return;
+  const ev = store[dayId][idx];
+  if (!confirm(`¿Quitar "${ev.title}" (${ev.start}-${ev.end})?`)) return;
+  store[dayId].splice(idx, 1);
+  saveWeekCalendarEvents(store);
+  recalculateAutoWorkouts(true);
+}
+
+function clearWeekEvents() {
+  if (confirm("¿Borrar todos los bloques ocupados de la semana?")) {
+    localStorage.removeItem('david_week_calendar_events');
+    localStorage.removeItem('david_last_schedule_note');
+    recalculateAutoWorkouts(false);
+  }
+}
+
+function findFreeSlotsForDay(events, minDurationHours, customBuffer = 0.25, customStart = 8.0, customEnd = 22.0) {
+  const busy = (events || [])
+    .map(e => ({
+      start: Math.max(customStart, parseTimeToHours(e.start) - customBuffer),
+      end: Math.min(customEnd, parseTimeToHours(e.end) + customBuffer)
+    }))
+    .filter(b => b.end > b.start)
+    .sort((a, b) => a.start - b.start);
+
+  const merged = [];
+  busy.forEach(b => {
+    if (!merged.length || b.start > merged[merged.length - 1].end) {
+      merged.push({ ...b });
+    } else {
+      merged[merged.length - 1].end = Math.max(merged[merged.length - 1].end, b.end);
+    }
+  });
+
+  const free = [];
+  let cursor = customStart;
+  merged.forEach(b => {
+    if (b.start - cursor >= minDurationHours - 0.001) {
+      free.push({ start: cursor, end: b.start });
+    }
+    cursor = Math.max(cursor, b.end);
+  });
+  if (customEnd - cursor >= minDurationHours - 0.001) {
+    free.push({ start: cursor, end: customEnd });
+  }
+  return free;
+}
+
+function scoreFreeSlotForActivity(slot, durationHours, dayEvents, activityType) {
+  const step = 0.25;
+  let bestStart = slot.start;
+  let bestScore = -9999;
+
+  const maxStart = Math.max(slot.start, slot.end - durationHours);
+  for (let t = slot.start; t <= maxStart + 0.001; t += step) {
+    const startCandidate = Math.min(t, maxStart);
+    let score = 100;
+    const mid = startCandidate + durationHours / 2;
+
+    if (mid >= 13.5 && mid <= 15.0) score -= 50;
+    if (mid >= 20.75 && mid <= 22.0) score -= 35;
+
+    if (activityType === 'gym') {
+      if ((startCandidate >= 9.0 && startCandidate <= 12.0) || (startCandidate >= 17.0 && startCandidate <= 19.0)) {
+        score += 20;
+      }
+      if (slot.end - slot.start >= durationHours + 0.5) score += 10;
+    } else if (activityType === 'run') {
+      if ((startCandidate >= 8.5 && startCandidate <= 11.5) || (startCandidate >= 17.5 && startCandidate <= 19.5)) {
+        score += 22;
+      }
+    } else if (activityType === 'walk') {
+      if (startCandidate >= 8.5 && startCandidate <= 12.5) score += 35;
+      else if (startCandidate >= 16.0 && startCandidate <= 19.5) score += 22;
+      else if (startCandidate < 13.5) score += 15;
+
+      const hasAfternoonBusy = dayEvents.some(ev => {
+        const evStart = parseTimeToHours(ev.start);
+        const evDur = parseTimeToHours(ev.end) - evStart;
+        return evDur >= 1.5 && evStart >= 14.0;
+      });
+      if (hasAfternoonBusy && startCandidate < 13.0) {
+        score += 20;
+      }
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestStart = startCandidate;
+    }
+  }
+
+  return { start: bestStart, score: bestScore };
+}
+
+function getDayBusyHours(events) {
+  return (events || []).reduce((acc, ev) => {
+    return acc + Math.max(0, parseTimeToHours(ev.end) - parseTimeToHours(ev.start));
+  }, 0);
+}
+
+// Reparte 120 min (2h) de pasos espaciados priorizando mañana; si el día es corto/troceado, ajusta a los huecos reales
+function scheduleSplitWalkBlocksForDay(dayEvents) {
+  const TARGET_MINS = 120;
+  const idealBlockHours = 40 / 60;
+  const gapOptions = [2.25, 1.75, 1.25];
+
+  for (const minGap of gapOptions) {
+    const tempEvents = [...dayEvents];
+    const placedBlocks = [];
+
+    for (let i = 0; i < 3; i++) {
+      const freeSlots = findFreeSlotsForDay(tempEvents, idealBlockHours, 0.25, 8.0, 21.5);
+      if (!freeSlots.length) break;
+
+      let bestChoice = null;
+      freeSlots.forEach(slot => {
+        const scored = scoreFreeSlotForActivity(slot, idealBlockHours, dayEvents, 'walk');
+        if (!bestChoice || scored.score > bestChoice.score) {
+          bestChoice = scored;
+        }
+      });
+
+      const startH = bestChoice.start;
+      const endH = startH + idealBlockHours;
+      placedBlocks.push({
+        start: formatHoursToTime(startH),
+        end: formatHoursToTime(endH),
+        title: '🚶‍♀️ Paseo (40m)',
+        category: 'paseo'
+      });
+
+      tempEvents.push({
+        start: formatHoursToTime(Math.max(7.0, startH - minGap)),
+        end: formatHoursToTime(Math.min(23.0, endH + minGap))
+      });
+    }
+
+    if (placedBlocks.length === 3) {
+      return placedBlocks.sort((a, b) => a.start.localeCompare(b.start));
+    }
+  }
+
+  let rawFree = findFreeSlotsForDay(dayEvents, 10 / 60, 10 / 60, 8.0, 22.0);
+  let totalAvailMins = rawFree.reduce((sum, s) => sum + Math.floor((s.end - s.start) * 60), 0);
+
+  if (totalAvailMins < TARGET_MINS) {
+    rawFree = findFreeSlotsForDay(dayEvents, 10 / 60, 0, CAL_START_HOUR, CAL_END_HOUR);
+    totalAvailMins = rawFree.reduce((sum, s) => sum + Math.floor((s.end - s.start) * 60), 0);
+  }
+
+  if (!rawFree.length || totalAvailMins <= 0) return [];
+
+  const avgSlotMins = totalAvailMins / rawFree.length;
+  let desiredCount = 3;
+  if (avgSlotMins < 40) {
+    desiredCount = Math.min(10, Math.max(rawFree.length, Math.ceil(TARGET_MINS / Math.max(12, avgSlotMins))));
+  }
+
+  const effectiveTarget = Math.min(TARGET_MINS, totalAvailMins);
+  const slotCapacities = rawFree.map(s => ({
+    start: s.start,
+    end: s.end,
+    capMins: Math.floor((s.end - s.start) * 60),
+    assignedMins: 0
+  }));
+
+  let remaining = effectiveTarget;
+  while (remaining > 0) {
+    let progressed = false;
+    for (const sc of slotCapacities) {
+      if (remaining <= 0) break;
+      const room = sc.capMins - sc.assignedMins;
+      if (room > 0) {
+        const chunk = Math.min(remaining, room, Math.max(1, Math.ceil(effectiveTarget / desiredCount)));
+        sc.assignedMins += chunk;
+        remaining -= chunk;
+        progressed = true;
+      }
+    }
+    if (!progressed) break;
+  }
+
+  const adaptiveBlocks = [];
+  slotCapacities.forEach(sc => {
+    if (sc.assignedMins < 10) return;
+
+    const pieces = Math.max(1, Math.min(
+      Math.floor(sc.assignedMins / 10),
+      Math.round((sc.assignedMins / effectiveTarget) * desiredCount)
+    ));
+
+    const basePieceMins = Math.floor(sc.assignedMins / pieces);
+    let extraMins = sc.assignedMins % pieces;
+    const totalWindowMins = sc.capMins;
+    const gapBetweenPieces = pieces > 1
+      ? Math.max(0, Math.floor((totalWindowMins - sc.assignedMins) / (pieces - 1)))
+      : 0;
+
+    let cursorMins = Math.round(sc.start * 60);
+    for (let p = 0; p < pieces; p++) {
+      const durMins = basePieceMins + (extraMins > 0 ? 1 : 0);
+      if (extraMins > 0) extraMins--;
+      if (durMins < 8) continue;
+
+      const startH = cursorMins / 60;
+      const endH = (cursorMins + durMins) / 60;
+      adaptiveBlocks.push({
+        start: formatHoursToTime(startH),
+        end: formatHoursToTime(endH),
+        title: `🚶‍♀️ Paseo (${durMins}m)`,
+        category: 'paseo'
+      });
+
+      cursorMins += durMins + gapBetweenPieces;
+    }
+  });
+
+  return adaptiveBlocks.sort((a, b) => a.start.localeCompare(b.start));
+}
+
+function recalculateAutoWorkouts(triggerAI = false) {
+  const store = getWeekCalendarEvents();
+
+  // En Modo Exámenes: 2 entrenos semanales (1 Full Body PPL + 1 Carrera suave) sin gastar comodines y manteniendo pasos
+  const sessionsToPlace = isExamMode
+    ? [
+        { id: 'exam_gym', type: 'gym', label: '💪 Full Body PPL', preferredDays: [3, 1, 5, 2, 4, 6, 0], duration: 1.0 },
+        { id: 'exam_run', type: 'run', label: '🏃 Carrera Suave', preferredDays: [6, 0, 4, 2, 1, 3, 5], duration: 0.75 }
+      ]
+    : [
+        { id: 'gym1', type: 'gym', label: '💪 Push', preferredDays: [1, 2, 3, 4, 5, 6, 0], duration: 1.0 },
+        { id: 'gym2', type: 'gym', label: '💪 Pull', preferredDays: [3, 4, 2, 5, 1, 6, 0], duration: 1.0 },
+        { id: 'gym3', type: 'gym', label: '💪 Legs', preferredDays: [5, 6, 4, 2, 3, 1, 0], duration: 1.0 },
+        { id: 'run1', type: 'run', label: '🏃 Carrera Suave', preferredDays: [6, 0, 4, 2, 1, 3, 5], duration: 0.75 }
+      ];
+
+  const assignedByDay = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+  const usedWorkoutDays = new Set();
+
+  sessionsToPlace.forEach(sess => {
+    let placed = false;
+
+    for (const d of sess.preferredDays) {
+      if (usedWorkoutDays.has(d)) continue;
+      const dayEvents = store[d] || [];
+      const busyHours = getDayBusyHours(dayEvents);
+
+      if (busyHours >= 7.5 && d === sess.preferredDays[0]) continue;
+
+      let finalDur = sess.duration;
+      let expressTag = '';
+      let freeSlots = findFreeSlotsForDay(dayEvents, finalDur);
+
+      if ((!freeSlots.length || busyHours >= 5.5) && sess.type === 'gym') {
+        const shortSlots = findFreeSlotsForDay(dayEvents, 0.75);
+        if (shortSlots.length) {
+          freeSlots = shortSlots;
+          finalDur = 0.75;
+          expressTag = ' (Express)';
+        }
+      }
+
+      if (freeSlots.length) {
+        let bestChoice = null;
+        freeSlots.forEach(slot => {
+          const candidate = scoreFreeSlotForActivity(slot, finalDur, dayEvents, sess.type);
+          if (!bestChoice || candidate.score > bestChoice.score) {
+            bestChoice = candidate;
+          }
+        });
+
+        assignedByDay[d].push({
+          start: formatHoursToTime(bestChoice.start),
+          end: formatHoursToTime(bestChoice.start + finalDur),
+          title: `${sess.label}${expressTag}`,
+          category: 'entreno'
+        });
+        usedWorkoutDays.add(d);
+        placed = true;
+        break;
+      }
+    }
+
+    if (!placed) {
+      const fallbackDay = sess.preferredDays[0];
+      assignedByDay[fallbackDay].push({
+        start: '19:30',
+        end: '20:15',
+        title: `${sess.label} (Express)`,
+        category: 'entreno'
+      });
+      usedWorkoutDays.add(fallbackDay);
+    }
+  });
+
+  // Días sin entreno principal: bloques de paseo espaciados que suman el objetivo de pasos (también en Modo Exámenes)
+  CAL_DAYS_ORDER.forEach(d => {
+    if (usedWorkoutDays.has(d.id)) return;
+    const dayEvents = store[d.id] || [];
+    assignedByDay[d.id] = scheduleSplitWalkBlocksForDay(dayEvents);
+  });
+
+  localStorage.setItem('david_auto_workouts', JSON.stringify(assignedByDay));
+  localStorage.setItem('david_schedule_algo_version', `${SCHEDULE_ALGO_VERSION}_${isExamMode ? 'exam' : 'normal'}`);
+  renderWeeklyCalendar();
+
+  if (triggerAI) {
+    clearTimeout(aiScheduleDebounceTimer);
+    aiScheduleDebounceTimer = setTimeout(() => {
+      refineScheduleWithMochiBackground();
+    }, 1200);
+  }
+}
+
+async function refineScheduleWithMochiBackground() {
+  const apiKey = (localStorage.getItem('david_gemini_api_key') || '').trim();
+  const resultEl = document.getElementById('bestSlotResult');
+  if (!apiKey || !resultEl) return;
+
+  const store = getWeekCalendarEvents();
+  const autoWorkouts = getAutoWorkoutsStore();
+  const s = getUserSettings();
+
+  const totalBloques = Object.values(store).reduce((acc, arr) => acc + arr.length, 0);
+  if (totalBloques === 0) return;
+
+  const resumen = CAL_DAYS_ORDER.map(d => {
+    const ocupados = (store[d.id] || []).map(e => `${e.start}-${e.end} ${e.title}`);
+    const entrenos = (autoWorkouts[d.id] || []).map(e => `${e.start}-${e.end} ${e.title}`);
+    return `- ${d.full}: Ocupado: ${ocupados.length ? ocupados.join(', ') : 'nada'} | Planificado: ${entrenos.length ? entrenos.join(', ') : 'descanso'}`;
+  }).join('\n');
+
+  const prompt = `Revisa el encaje semanal de ${s.userName} (${s.coachContext}, ${isExamMode ? 'Modo Exámenes: 2 entrenos/semana sin gastar comodines y pasos mantenidos' : 'semana habitual'}):
+
+${resumen}
+
+Dame 2 consejos brevísimos (máximo 3 líneas en total) sobre cómo encajar entreno, pasos, comidas y superávit calórico.`;
+
+  try {
+    const reply = await callGeminiModels(
+      apiKey,
+      "Eres Mochi, coach práctica enfocada en hipertrofia, superávit calórico limpio y adherencia.",
+      [{ role: "user", parts: [{ text: prompt }] }]
+    );
+    localStorage.setItem('david_last_schedule_note', reply);
+    renderWeeklyCalendar();
+  } catch (e) {
+    // Mantiene el encaje local
+  }
+}
+
+function renderWeeklyCalendar() {
+  const gridEl = document.getElementById('weekScheduleGrid');
+  const resultEl = document.getElementById('bestSlotResult');
+  if (!gridEl) return;
+
+  const store = getWeekCalendarEvents();
+  const autoWorkouts = getAutoWorkoutsStore();
+  const savedAlgoVer = localStorage.getItem('david_schedule_algo_version');
+  const expectedVer = `${SCHEDULE_ALGO_VERSION}_${isExamMode ? 'exam' : 'normal'}`;
+
+  if (!Object.keys(autoWorkouts).length || savedAlgoVer !== expectedVer) {
+    recalculateAutoWorkouts(false);
+    return;
+  }
+
+  const todayDay = new Date().getDay();
+  const totalHours = CAL_END_HOUR - CAL_START_HOUR;
+  const totalHeight = totalHours * CAL_PX_PER_HOUR;
+
+  const headerHtml = `
+    <div class="week-grid-header">
+      <div class="week-grid-corner"></div>
+      ${CAL_DAYS_ORDER.map(d => `
+        <div class="week-day-col-header ${d.id === todayDay ? 'is-today' : ''}">${d.short}</div>
+      `).join('')}
+    </div>
+  `;
+
+  let hoursAxisHtml = `<div class="week-hours-axis" style="height:${totalHeight}px;">`;
+  for (let h = CAL_START_HOUR; h <= CAL_END_HOUR; h++) {
+    const topPx = (h - CAL_START_HOUR) * CAL_PX_PER_HOUR;
+    const label = `${String(h).padStart(2, '0')}:00`;
+    hoursAxisHtml += `<div class="week-hour-label" style="position:absolute; top:${topPx}px; left:0; right:0;">${label}</div>`;
+  }
+  hoursAxisHtml += `</div>`;
+
+  const dayColumnsHtml = CAL_DAYS_ORDER.map(d => {
+    const userEvents = (store[d.id] || []).map((ev, idx) => ({ ...ev, idx, isAuto: false }));
+    const autoEvents = (autoWorkouts[d.id] || []).map(ev => ({ ...ev, isAuto: true }));
+    const allEvents = [...userEvents, ...autoEvents];
+
+    const blocksHtml = allEvents.map(ev => {
+      const startH = Math.max(CAL_START_HOUR, parseTimeToHours(ev.start));
+      const endH = Math.min(CAL_END_HOUR, parseTimeToHours(ev.end));
+      const durationH = Math.max(0.2, endH - startH);
+      const topPx = (startH - CAL_START_HOUR) * CAL_PX_PER_HOUR;
+      const heightPx = Math.max(24, durationH * CAL_PX_PER_HOUR - 2);
+      const catClass = `cat-${ev.category || 'clase'}`;
+      const clickAttr = ev.isAuto ? '' : `onclick="deleteCalendarEvent(${d.id}, ${ev.idx})"`;
+      const titleAttr = ev.isAuto
+        ? `${ev.start}-${ev.end} · ${ev.title} (Asignado automáticamente)`
+        : `${ev.start}-${ev.end} · ${ev.title} (Toca para borrar)`;
+
+      return `
+        <div 
+          class="cal-block ${catClass}" 
+          style="top:${topPx}px; height:${heightPx}px;" 
+          title="${titleAttr}"
+          ${clickAttr}>
+          <span class="cal-block-time">${ev.start}–${ev.end}</span>
+          <span class="cal-block-title">${ev.title}</span>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="week-day-column" style="height:${totalHeight}px; --hour-px:${CAL_PX_PER_HOUR}px;">
+        ${blocksHtml}
+      </div>
+    `;
+  }).join('');
+
+  gridEl.innerHTML = `${headerHtml}<div class="week-grid-body">${hoursAxisHtml}${dayColumnsHtml}</div>`;
+
+  if (resultEl) {
+    const resumenDias = CAL_DAYS_ORDER
+      .filter(d => (autoWorkouts[d.id] || []).length > 0)
+      .map(d => {
+        const s = autoWorkouts[d.id].map(x => `${x.title} (${x.start})`).join(', ');
+        return `<strong>${d.short}:</strong> ${s}`;
+      })
+      .join(' · ');
+
+    const bannerTitle = isExamMode
+      ? '🎓 Modo Exámenes activo · 2 entrenos/semana (comodines a salvo · pasos intactos)'
+      : '⚡ Encaje automático actualizado';
+    const aiNote = localStorage.getItem('david_last_schedule_note');
+    resultEl.innerHTML = `
+      <div class="best-slot-title">${bannerTitle}</div>
+      <div>${resumenDias}</div>
+      ${aiNote ? `<div style="margin-top:0.45rem; padding-top:0.45rem; border-top:1px dashed #B6DEC9;">${formatMarkdownBasic(aiNote)}</div>` : ''}
+    `;
+  }
+}
+
 function exportData() {
   const backup = {
     user_settings: getUserSettings(),
     custom_routine_store: getRoutineStore(),
+    david_exam_mode: localStorage.getItem('david_exam_mode'),
     wildcards_data: getWildcardData(),
     habits_log: getHabitsLog(),
     weight_log: JSON.parse(localStorage.getItem('david_weight_log') || '[]'),
     weight_goals_list: getWeightGoals(),
+    david_week_calendar_events: getWeekCalendarEvents(),
     mochi_chat_history: getChatHistory()
   };
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
@@ -910,10 +1533,15 @@ function importData(event) {
       const data = JSON.parse(e.target.result);
       if (data.user_settings) localStorage.setItem('david_user_settings', JSON.stringify(data.user_settings));
       if (data.custom_routine_store) localStorage.setItem('david_custom_routine_store', JSON.stringify(data.custom_routine_store));
+      if (data.david_exam_mode !== undefined) {
+        localStorage.setItem('david_exam_mode', data.david_exam_mode);
+        isExamMode = data.david_exam_mode === 'true';
+      }
       if (data.wildcards_data) localStorage.setItem('david_wildcards_data', JSON.stringify(data.wildcards_data));
       if (data.habits_log) localStorage.setItem('david_habits_log', JSON.stringify(data.habits_log));
       if (data.weight_log) localStorage.setItem('david_weight_log', JSON.stringify(data.weight_log));
       if (data.weight_goals_list) localStorage.setItem('david_weight_goals_list', JSON.stringify(data.weight_goals_list));
+      if (data.david_week_calendar_events) localStorage.setItem('david_week_calendar_events', JSON.stringify(data.david_week_calendar_events));
       if (data.mochi_chat_history) localStorage.setItem('david_mochi_chat_history', JSON.stringify(data.mochi_chat_history));
       init();
       alert("Copia de seguridad restaurada.");

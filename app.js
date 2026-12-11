@@ -197,6 +197,14 @@ function toggleExpressMode() {
   renderSession();
 }
 
+function toggleExerciseExpress(dia, idx) {
+  const routines = getRoutineStore();
+  if (!routines[dia] || !routines[dia].bloques[idx]) return;
+  routines[dia].bloques[idx].express = !routines[dia].bloques[idx].express;
+  localStorage.setItem('custom_routine_store', JSON.stringify(routines));
+  renderSession();
+}
+
 function renderSession() {
   const dia = parseInt(document.getElementById('daySelector').value);
   const routines = getRoutineStore();
@@ -206,7 +214,7 @@ function renderSession() {
   const btnExpress = document.getElementById('btnExpress');
   const quickTitle = document.getElementById('quickWorkoutTitle');
 
-  if (plan.esGym && plan.bloques.length > 2) {
+  if (plan.esGym && plan.bloques.length > 0) {
     btnExpress.classList.remove('hidden');
   } else {
     btnExpress.classList.add('hidden');
@@ -214,29 +222,50 @@ function renderSession() {
     btnExpress.classList.remove('active');
   }
 
-  const finalTitle = isExpressMode ? `${plan.titulo} (Express)` : plan.titulo;
+  const finalTitle = isExpressMode ? `${plan.titulo} (Express 30m)` : plan.titulo;
   badge.textContent = finalTitle;
   badge.className = plan.esGym ? 'session-badge' : 'session-badge run-badge';
   if (quickTitle) quickTitle.textContent = finalTitle;
 
+  // Guardamos el índice real para que al borrar o marcar ⚡ no falle en Modo Express
+  const bloquesConIndice = plan.bloques.map((b, realIdx) => ({ ...b, realIdx }));
   const bloquesMostrar = (plan.esGym && isExpressMode)
-    ? plan.bloques.filter(b => b.express)
-    : plan.bloques;
+    ? bloquesConIndice.filter(b => b.express)
+    : bloquesConIndice;
 
-  const rowsHtml = bloquesMostrar.map((b, idx) => `
+  const expressBanner = (plan.esGym && isExpressMode)
+    ? `<div style="background:var(--accent-soft); color:var(--accent); padding:0.65rem 0.9rem; border-radius:12px; font-size:0.78rem; font-weight:700; margin-bottom:0.75rem;">
+         ⚡ Selección clave activa: haz 3 series efectivas por ejercicio con 90s-2m de descanso. Toca ⚡ en modo normal para elegir qué ejercicios entran aquí.
+       </div>`
+    : '';
+
+  const rowsHtml = bloquesMostrar.map((b) => `
     <div class="guide-row">
       <div class="guide-main">
         <div class="guide-title">${b.nombre}</div>
         <div class="guide-note">${b.nota || ''}</div>
       </div>
-      <div style="display:flex; align-items:center; gap:0.4rem;">
+      <div style="display:flex; align-items:center; gap:0.35rem;">
         <span class="guide-pill ${!plan.esGym ? 'run-pill' : ''}">${b.objetivo}</span>
-        <button type="button" class="del-btn" onclick="deleteExerciseFromDay(${dia}, ${idx})" title="Eliminar">✕</button>
+        ${plan.esGym ? `
+          <button type="button"
+            onclick="toggleExerciseExpress(${dia}, ${b.realIdx})"
+            title="${b.express ? 'Incluido en Modo Express' : 'Añadir a Modo Express'}"
+            style="border:1px solid var(--border); background:${b.express ? 'var(--accent-soft)' : 'transparent'}; color:${b.express ? 'var(--accent)' : 'var(--text-muted)'}; border-radius:8px; width:28px; height:28px; font-size:0.8rem; cursor:pointer; opacity:${b.express ? '1' : '0.45'};">
+            ⚡
+          </button>
+        ` : ''}
+        <button type="button" class="del-btn" onclick="deleteExerciseFromDay(${dia}, ${b.realIdx})" title="Eliminar">✕</button>
       </div>
     </div>
   `).join('');
 
-  container.innerHTML = `<div class="guide-card">${rowsHtml || '<div class="guide-row"><div class="guide-note">Día libre o sin ejercicios configurados.</div></div>'}</div>`;
+  container.innerHTML = `
+    ${expressBanner}
+    <div class="guide-card">
+      ${rowsHtml || '<div class="guide-row"><div class="guide-note">No hay ejercicios marcados con ⚡ para este día. Desactiva Modo Express y toca ⚡ en los ejercicios clave.</div></div>'}
+    </div>
+  `;
 }
 
 function addExerciseToDay() {

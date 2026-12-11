@@ -1,87 +1,90 @@
 // ==========================================
-// 1. CONFIGURACIÓN BASE (SIN DATOS DE LAURA)
+// 1. CONFIGURACIÓN PERSONALIZADA DE DAVID
 // ==========================================
 const DEFAULT_USER_SETTINGS = {
   userName: "David",
-  targetKg: 75,
-  coachContext: "Estudiante universitario que entrena fuerza en el gimnasio, cuida su alimentación y quiere mantener constancia en sus hábitos diarios y estudios.",
+  targetKg: 74,
+  coachContext: "Objetivo: subir a 74 kg ganando masa muscular (superávit calórico limpio). Entrena rutina Push/Pull/Legs de 3 días en Hevy más 1 día de carrera suave. Toma 5g de creatina diarios y apunta a ~125g de proteína al día.",
   habits: [
-    { id: "wake",    label: "⏰ Cumplir horario",      color: "#EAB308" },
-    { id: "workout", label: "💪 Entrenar gym",         color: "#D96B52" },
-    { id: "steps",   label: "👣 Actividad / Pasos",    color: "#4A7C59" },
-    { id: "study",   label: "📚 Estudio / Clase",      color: "#8B5E83" },
-    { id: "protein", label: "🥩 Proteína / Comidas",   color: "#3B82F6" },
-    { id: "sleep",   label: "🌙 Dormir +7.5h / Agua",  color: "#0D9488" }
+    { id: "workout", label: "💪 Cumplir entreno",      color: "#2B4C7E" },
+    { id: "protein", label: "🥩 ~125g proteína",       color: "#D97706" },
+    { id: "creatine",label: "⚡ Tomar creatina (5g)",   color: "#0D9488" },
+    { id: "steps",   label: "👣 Cumplir pasos",        color: "#2E7D5B" },
+    { id: "surplus", label: "🍚 Superávit / Comidas",  color: "#5B679A" },
+    { id: "sleep",   label: "🌙 Dormir +7.5h",         color: "#EAB308" }
   ]
 };
 
+// ==========================================
+// 2. SU RUTINA REAL DE HEVY (PPL + CARRERA)
+// ==========================================
 const DEFAULT_ROUTINE_TEMPLATE = {
-  1: {
-    titulo: "Gimnasio · Empuje",
+  1: { // LUNES: PUSH
+    titulo: "Gimnasio · Push (Empuje)",
     esGym: true,
     bloques: [
-      { nombre: "Press de Banca / Mancuernas", objetivo: "4 × 8-10 reps", nota: "Descanso 2-3 min · Principal", express: true },
-      { nombre: "Press Militar (Hombro)", objetivo: "3 × 8-10 reps", nota: "Descanso 2 min · Principal", express: true },
-      { nombre: "Elevaciones Laterales", objetivo: "3 × 12-15 reps", nota: "Descanso 90s", express: false },
-      { nombre: "Extensión de Tríceps en Polea", objetivo: "3 × 10-12 reps", nota: "Descanso 90s", express: false }
+      { nombre: "Press de Banca en Declive (Máquina)", objetivo: "3 × 10-12 reps", nota: "Ref. Hevy: 20 kg · Descanso 2-3 min", express: true },
+      { nombre: "Press de Hombros (Máquina de Discos)", objetivo: "2-3 × 8-12 reps", nota: "Ref. Hevy: 10 kg · Entre los 2 brazos", express: true },
+      { nombre: "Elevación Lateral a un Brazo (Cable)", objetivo: "2-3 × 10-12 reps", nota: "Ref. Hevy: 5,5 - 6,8 kg · Controlado", express: false },
+      { nombre: "Extensión de Tríceps en Polea", objetivo: "3 × 8-12 reps", nota: "Ref. Hevy: 9 - 11 kg · Descanso 90s", express: false }
     ]
   },
-  2: {
-    titulo: "Gimnasio · Tirón",
-    esGym: true,
-    bloques: [
-      { nombre: "Jalón al Pecho / Dominadas", objetivo: "4 × 8-10 reps", nota: "Descanso 2-3 min · Principal", express: true },
-      { nombre: "Remo con Barra o Polea", objetivo: "4 × 8-10 reps", nota: "Descanso 2-3 min · Principal", express: true },
-      { nombre: "Face Pull / Pájaros", objetivo: "3 × 12-15 reps", nota: "Descanso 90s · Hombro posterior", express: false },
-      { nombre: "Curl de Bíceps", objetivo: "3 × 10-12 reps", nota: "Descanso 90s", express: false }
-    ]
-  },
-  3: {
+  2: { // MARTES: DESCANSO / PASOS
     titulo: "Descanso Activo · Pasos",
     esGym: false,
     bloques: [
-      { nombre: "Actividad diaria", objetivo: "8.000 - 10.000 pasos", nota: "Caminata o movilidad ligera", express: true }
+      { nombre: "Objetivo de pasos", objetivo: "8.000 - 10.000 pasos", nota: "Actividad ligera para favorecer el apetito y la recuperación", express: true },
+      { nombre: "Creatina + Proteína", objetivo: "5g + ~125g", nota: "Mantener toma diaria aunque no toque gimnasio", express: true }
     ]
   },
-  4: {
-    titulo: "Gimnasio · Pierna",
+  3: { // MIÉRCOLES: PULL
+    titulo: "Gimnasio · Pull (Tirón)",
     esGym: true,
     bloques: [
-      { nombre: "Sentadilla / Prensa", objetivo: "4 × 8-10 reps", nota: "Descanso 3 min · Principal", express: true },
-      { nombre: "Peso Muerto Rumano", objetivo: "4 × 8-10 reps", nota: "Descanso 3 min · Principal", express: true },
-      { nombre: "Extensión de Cuádriceps", objetivo: "3 × 12 reps", nota: "Descanso 90s", express: false },
-      { nombre: "Curl Femoral", objetivo: "3 × 12 reps", nota: "Descanso 90s", express: false }
+      { nombre: "Jalón al Pecho (Cable)", objetivo: "3 × 8-12 reps", nota: "Ref. Hevy: 41,3 - 45 kg · Descanso 2-3 min", express: true },
+      { nombre: "Remo Sentado con Cable - Agarre Recto", objetivo: "3 × 9-10 reps", nota: "Ref. Hevy: 30 - 32 kg · Descanso 2-3 min", express: true },
+      { nombre: "Tirón a la Cara (Face Pull)", objetivo: "3 × 10-12 reps", nota: "Ref. Hevy: 18 kg · Deltoides posterior", express: false },
+      { nombre: "Curl de Bíceps (Cable)", objetivo: "3 × 7-12 reps", nota: "Ref. Hevy: 9 - 11,3 kg · Descanso 90s", express: false },
+      { nombre: "Curl Martillo (Mancuerna)", objetivo: "2-3 × 7-12 reps", nota: "Ref. Hevy: 5 - 7 kg · Alternando brazos", express: false }
     ]
   },
-  5: {
-    titulo: "Gimnasio · Torso Completo",
-    esGym: true,
-    bloques: [
-      { nombre: "Press Inclinado Mancuernas", objetivo: "3 × 8-10 reps", nota: "Descanso 2 min · Principal", express: true },
-      { nombre: "Remo con Mancuerna", objetivo: "3 × 8-10 reps", nota: "Descanso 2 min · Principal", express: true },
-      { nombre: "Elevaciones Laterales", objetivo: "3 × 12-15 reps", nota: "Descanso 90s", express: false },
-      { nombre: "Superserie Bíceps + Tríceps", objetivo: "3 × 10-12 reps", nota: "Descanso 90s", express: false }
-    ]
-  },
-  6: {
-    titulo: "Cardio / Aire Libre",
+  4: { // JUEVES: DESCANSO / PASOS
+    titulo: "Descanso Activo · Pasos",
     esGym: false,
     bloques: [
-      { nombre: "Actividad libre", objetivo: "30 - 45 min", nota: "Caminata larga, ruta o deporte", express: true }
+      { nombre: "Objetivo de pasos", objetivo: "8.000 - 10.000 pasos", nota: "Recuperación previa al día de pierna", express: true }
     ]
   },
-  0: {
+  5: { // VIERNES: LEGS
+    titulo: "Gimnasio · Legs (Pierna)",
+    esGym: true,
+    bloques: [
+      { nombre: "Press de Piernas (Prensa)", objetivo: "3 × 10-14 reps", nota: "Ref. Hevy: 30 - 50 kg · Descanso 3 min", express: true },
+      { nombre: "Curl de Pierna Sentado", objetivo: "3 × 10 reps", nota: "Ref. Hevy: 36 kg · Isquiosurales", express: true },
+      { nombre: "Elevación de Gemelos Sentado", objetivo: "3 × 10-12 reps", nota: "Ref. Hevy: 30 kg · Pausa abajo", express: false }
+    ]
+  },
+  6: { // SÁBADO: DÍA DE CORRER (CARDIO SUAVE)
+    titulo: "Carrera · Rodaje Suave (Volumen)",
+    esGym: false,
+    bloques: [
+      { nombre: "1. Calentamiento", objetivo: "5 min", nota: "Caminata rápida y movilidad de tobillo/cadera", express: true },
+      { nombre: "2. Trote continuo suave", objetivo: "25 - 30 min", nota: "Ritmo cómodo (que permita hablar) para no interferir con la ganancia muscular", express: true },
+      { nombre: "3. Vuelta a la calma", objetivo: "5 min", nota: "Caminar suave + hidratación y comida post-entreno", express: false }
+    ]
+  },
+  0: { // DOMINGO: DESCANSO TOTAL
     titulo: "Descanso Total",
     esGym: false,
     bloques: [
-      { nombre: "Recuperación", objetivo: "Descanso", nota: "Preparar la semana siguiente", express: true }
+      { nombre: "Recuperación completa", objetivo: "Descanso", nota: "Preparar comidas y semana siguiente · No olvidar creatina", express: true }
     ]
   }
 };
 
 const DEFAULT_HABIT_REWARDS = [
   { id: "r1", type: "points",  target: 35,  title: "Capricho / Café especial", claimed: false },
-  { id: "r2", type: "topdays", target: 12,  title: "Tarde libre / Plan relax", claimed: false },
+  { id: "r2", type: "topdays", target: 12,  title: "Comida libre / Plan relax", claimed: false },
   { id: "r3", type: "points",  target: 115, title: "Premio grande del mes", claimed: false }
 ];
 
@@ -115,16 +118,11 @@ function getTodayStr() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-// ==========================================
-// 2. INICIALIZACIÓN Y NAVEGACIÓN
-// ==========================================
 function init() {
   const s = getUserSettings();
   document.getElementById('appMainTitle').textContent = `Plan de ${s.userName}`;
-  document.getElementById('targetWeightSubtitle').textContent = `Meta actual: ${s.targetKg} kg · Editable en ⚙️`;
-
-  const hoy = new Date().getDay();
-  document.getElementById('daySelector').value = hoy;
+  document.getElementById('targetWeightSubtitle').textContent = `Meta volumen: ${s.targetKg} kg · Editable en ⚙️`;
+  document.getElementById('daySelector').value = new Date().getDay();
 
   const savedKey = localStorage.getItem('gemini_api_key');
   if (!savedKey) {
@@ -162,19 +160,14 @@ function switchTab(tab, btn) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-// ==========================================
-// 3. MODAL DE AJUSTES PERSONALES
-// ==========================================
 function openSettingsModal() {
   const s = getUserSettings();
   document.getElementById('customNameInput').value = s.userName || '';
-  document.getElementById('customTargetKgInput').value = s.targetKg || 75;
+  document.getElementById('customTargetKgInput').value = s.targetKg || 74;
   document.getElementById('customPlanNotes').value = s.coachContext || '';
-
-  document.getElementById('customHabitsInputs').innerHTML = s.habits.map((h, i) => `
-    <input type="text" class="habit-edit-input" data-idx="${i}" value="${h.label}">
-  `).join('');
-
+  document.getElementById('customHabitsInputs').innerHTML = s.habits.map((h, i) =>
+    `<input type="text" class="habit-edit-input" data-idx="${i}" value="${h.label}">`
+  ).join('');
   document.getElementById('settingsModal').classList.remove('hidden');
 }
 
@@ -198,9 +191,6 @@ function saveUserSettings() {
   init();
 }
 
-// ==========================================
-// 4. RUTINA EDITABLE POR DÍA
-// ==========================================
 function toggleExpressMode() {
   isExpressMode = !isExpressMode;
   document.getElementById('btnExpress').classList.toggle('active', isExpressMode);
@@ -241,12 +231,12 @@ function renderSession() {
       </div>
       <div style="display:flex; align-items:center; gap:0.4rem;">
         <span class="guide-pill ${!plan.esGym ? 'run-pill' : ''}">${b.objetivo}</span>
-        <button class="del-btn" onclick="deleteExerciseFromDay(${dia}, ${idx})" title="Eliminar">✕</button>
+        <button type="button" class="del-btn" onclick="deleteExerciseFromDay(${dia}, ${idx})" title="Eliminar">✕</button>
       </div>
     </div>
   `).join('');
 
-  container.innerHTML = `<div class="guide-card">${rowsHtml || '<div class="guide-row"><div class="guide-note">Sin ejercicios aún. Añade uno abajo.</div></div>'}</div>`;
+  container.innerHTML = `<div class="guide-card">${rowsHtml || '<div class="guide-row"><div class="guide-note">Día libre o sin ejercicios configurados.</div></div>'}</div>`;
 }
 
 function addExerciseToDay() {
@@ -278,9 +268,6 @@ function deleteExerciseFromDay(dia, idx) {
   renderSession();
 }
 
-// ==========================================
-// 5. CHAT FLOTANTE MOCHI (GEMINI)
-// ==========================================
 function toggleChatDrawer() {
   const drawer = document.getElementById('chatDrawer');
   drawer.classList.toggle('hidden');
@@ -307,7 +294,7 @@ function getChatHistory() {
     const name = getUserSettings().userName;
     hist = [{
       role: "model",
-      text: `¡Buenas ${name}! Soy **Mochi** 🤖✨ Cuéntame qué tal fue el día, el entreno o el estudio y organizamos mañana.`
+      text: `¡Buenas ${name}! Soy **Mochi** 🤖✨ Aquí tienes tu plan Push/Pull/Legs + día de carrera listo para subir hacia esos 74 kg. Cuéntame qué tal fue el entreno o si necesitas ajustar algo.`
     }];
     localStorage.setItem('mochi_chat_history', JSON.stringify(hist));
   }
@@ -428,16 +415,15 @@ async function handleChatSubmit(e) {
   const s = getUserSettings();
   const habitsList = getHabitsConfig();
   const todayStr = getTodayStr();
-  const log = getHabitsLog();
-  const doneIds = log[todayStr] || [];
+  const doneIds = getHabitsLog()[todayStr] || [];
   const hechos = habitsList.filter(h => doneIds.includes(h.id)).map(h => h.label);
   const pendientes = habitsList.filter(h => !doneIds.includes(h.id)).map(h => h.label);
   const sesionHoy = document.getElementById('sessionBadge').textContent;
   const comodinesRestantes = Math.max(0, 4 - getWildcardData().usedDates.length);
 
-  const systemPrompt = `Eres Mochi, un asistente personal cercano, directo y práctico para ${s.userName}.
-Contexto del usuario: ${s.coachContext}
-Su sistema tiene 6 hábitos diarios, un Modo Express de 30 min para días con poco tiempo y 4 comodines al mes (máx. 2/semana) para descansar sin culpa.
+  const systemPrompt = `Eres Mochi, un coach personal cercano, práctico y directo para ${s.userName}.
+Contexto: ${s.coachContext}
+Su sistema tiene 6 hábitos diarios (entreno, ~125g proteína, 5g creatina, pasos, superávit calórico y descanso), un Modo Express de 30 min para días con poco tiempo y 4 comodines al mes (máx. 2/semana).
 
 CONTEXTO ACTUAL DE HOY (${todayStr}):
 - Sesión programada: ${sesionHoy}
@@ -445,7 +431,7 @@ CONTEXTO ACTUAL DE HOY (${todayStr}):
 - Hábitos cumplidos hoy (${hechos.length}/6): ${hechos.length ? hechos.join(', ') : 'Ninguno aún'}
 - Hábitos pendientes hoy: ${pendientes.length ? pendientes.join(', ') : 'Todos cumplidos'}
 
-Responde en español, con tono cercano, realista y accionable (sin sermones largos).`;
+Responde en español, con tono cercano, directo y enfocado en hipertrofia, sobrecarga progresiva y superávit calórico limpio.`;
 
   const recentTurns = hist.slice(-10).map(m => ({
     role: m.role === 'user' ? 'user' : 'model',
@@ -465,9 +451,6 @@ Responde en español, con tono cercano, realista y accionable (sin sermones larg
   }
 }
 
-// ==========================================
-// 6. HÁBITOS, MATRIZ Y PREMIOS
-// ==========================================
 function getHabitsLog() {
   return JSON.parse(localStorage.getItem('habits_log') || '{}');
 }
@@ -494,7 +477,7 @@ function renderTodayHabits() {
   document.getElementById('todayHabitsContainer').innerHTML = habitsList.map(h => {
     const isActive = todayDone.includes(h.id);
     return `
-      <button class="habit-chip ${isActive ? 'active' : ''}" style="--chip-color: ${h.color}" onclick="toggleHabit('${todayStr}', '${h.id}')">
+      <button type="button" class="habit-chip ${isActive ? 'active' : ''}" style="--chip-color: ${h.color}" onclick="toggleHabit('${todayStr}', '${h.id}')">
         <span class="dot-indicator" style="background-color: ${h.color}"></span>
         <span>${h.label}</span>
       </button>
@@ -532,7 +515,7 @@ function renderHabitMatrix() {
       } else {
         const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
         const isDone = (log[dateKey] || []).includes(h.id);
-        dotsHtml += `<button class="dot-cell ${dateKey === todayStr ? 'today-ring' : ''}" style="${isDone ? `background-color: ${h.color};` : ''}" onclick="toggleHabit('${dateKey}', '${h.id}')"></button>`;
+        dotsHtml += `<button type="button" class="dot-cell ${dateKey === todayStr ? 'today-ring' : ''}" style="${isDone ? `background-color: ${h.color};` : ''}" onclick="toggleHabit('${dateKey}', '${h.id}')"></button>`;
       }
     }
     html += `<div class="matrix-row"><div class="matrix-label">${h.label}</div><div class="matrix-dots">${dotsHtml}</div></div>`;
@@ -603,7 +586,7 @@ function renderHabitRewards() {
         </div>
         <div>
           <div class="reward-bar-bg" style="margin-bottom:0.45rem;"><div class="reward-bar-fill" style="width:${pct}%"></div></div>
-          <button class="btn-claim" style="width:100%;" onclick="toggleClaimHabitReward(${idx})">
+          <button type="button" class="btn-claim" style="width:100%;" onclick="toggleClaimHabitReward(${idx})">
             ${r.claimed ? 'Canjeado ✓' : (isUnlocked ? '¡Desbloqueado! Canjear' : `Faltan ${r.target - current}`)}
           </button>
         </div>
@@ -612,9 +595,6 @@ function renderHabitRewards() {
   }).join('');
 }
 
-// ==========================================
-// 7. COMODINES
-// ==========================================
 function getISOWeekKey(date) {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
   const dayNum = d.getUTCDay() || 7;
@@ -685,9 +665,6 @@ function resetWildcards() {
   }
 }
 
-// ==========================================
-// 8. GRÁFICA DE PESO Y OBJETIVOS EDITABLES
-// ==========================================
 function getWeightGoals() {
   return JSON.parse(localStorage.getItem('weight_goals_list') || '[]');
 }
@@ -726,7 +703,7 @@ function renderWeightGoals() {
   document.getElementById('weightGoalsCounter').textContent = `${completedCount} / ${goals.length}`;
 
   if (goals.length === 0) {
-    document.getElementById('weightRewardsList').innerHTML = `<p class="mini-note">Aún no has añadido objetivos por kilo. Crea el primero arriba.</p>`;
+    document.getElementById('weightRewardsList').innerHTML = `<p class="mini-note">Aún no has añadido objetivos por peso. Crea el primero arriba (ej. 72 kg, 73 kg, 74 kg).</p>`;
     return;
   }
 
@@ -738,7 +715,7 @@ function renderWeightGoals() {
       </div>
       <div style="display:flex; align-items:center; gap:0.45rem;">
         <span class="w-goal-status">${g.done ? 'Conseguido ✓' : 'Pendiente'}</span>
-        <button class="del-btn" onclick="deleteWeightGoal(${idx})">✕</button>
+        <button type="button" class="del-btn" onclick="deleteWeightGoal(${idx})">✕</button>
       </div>
     </div>
   `).join('');
@@ -778,7 +755,7 @@ function renderChart() {
     return `<div class="weight-row">
       <span>${item.fecha}</span>
       <div class="weight-metrics"><strong>${item.peso.toFixed(1)} kg</strong>${fatBadge}</div>
-      <button class="del-btn" onclick="deleteWeight(${realIdx})">Borrar</button>
+      <button type="button" class="del-btn" onclick="deleteWeight(${realIdx})">Borrar</button>
     </div>`;
   }).join('');
 
@@ -787,7 +764,7 @@ function renderChart() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   if (list.length < 2) {
-    ctx.fillStyle = '#78716C';
+    ctx.fillStyle = '#64748B';
     ctx.font = '14px Plus Jakarta Sans, system-ui';
     ctx.textAlign = 'left';
     ctx.fillText('Añade al menos 2 registros para dibujar la gráfica.', 24, 120);
@@ -800,12 +777,12 @@ function renderChart() {
   const getX = i => padL + (i / (list.length - 1)) * w;
   const getY = val => padT + h - ((val - 0) / 120) * h;
 
-  ctx.strokeStyle = '#23201E';
+  ctx.strokeStyle = '#1E293B';
   ctx.lineWidth = 1.2;
   ctx.strokeRect(padL, padT, w, h);
 
   ctx.font = '500 11px Plus Jakarta Sans, system-ui';
-  ctx.fillStyle = '#23201E';
+  ctx.fillStyle = '#1E293B';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
 
@@ -832,8 +809,7 @@ function renderChart() {
     }
   });
 
-  // Línea meta dinámica
-  ctx.strokeStyle = 'rgba(74, 124, 89, 0.55)';
+  ctx.strokeStyle = 'rgba(46, 125, 91, 0.55)';
   ctx.lineWidth = 1.2;
   ctx.setLineDash([5, 5]);
   ctx.beginPath();
@@ -842,8 +818,7 @@ function renderChart() {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Línea de peso
-  ctx.strokeStyle = '#D96B52';
+  ctx.strokeStyle = '#2B4C7E';
   ctx.lineWidth = 2.2;
   ctx.beginPath();
   list.forEach((d, i) => {
@@ -853,10 +828,9 @@ function renderChart() {
   });
   ctx.stroke();
 
-  // Línea de grasa
   const grasasValidas = list.map((d, i) => ({ idx: i, val: d.grasa })).filter(item => item.val !== null && item.val !== undefined);
   if (grasasValidas.length >= 2) {
-    ctx.strokeStyle = '#8B5E83';
+    ctx.strokeStyle = '#D97706';
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     grasasValidas.forEach((g, k) => {
@@ -868,9 +842,6 @@ function renderChart() {
   }
 }
 
-// ==========================================
-// 9. COPIA DE SEGURIDAD Y ACTUALIZACIÓN
-// ==========================================
 function exportData() {
   const backup = {
     user_settings: getUserSettings(),
@@ -884,7 +855,7 @@ function exportData() {
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `plan-backup-${getTodayStr()}.json`;
+  a.download = `plan-david-backup-${getTodayStr()}.json`;
   a.click();
 }
 

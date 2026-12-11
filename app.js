@@ -419,15 +419,15 @@ async function handleChatSubmit(e) {
   const hechos = habitsList.filter(h => doneIds.includes(h.id)).map(h => h.label);
   const pendientes = habitsList.filter(h => !doneIds.includes(h.id)).map(h => h.label);
   const sesionHoy = document.getElementById('sessionBadge').textContent;
-  const comodinesRestantes = Math.max(0, 4 - getWildcardData().usedDates.length);
+  const comodinesRestantes = Math.max(0, 2 - getWildcardData().usedDates.length);
 
-  const systemPrompt = `Eres Mochi, un coach personal cercano, práctico y directo para ${s.userName}.
+const systemPrompt = `Eres Mochi, un coach personal cercano, práctico y directo para ${s.userName}.
 Contexto: ${s.coachContext}
-Su sistema tiene 6 hábitos diarios (entreno, ~125g proteína, 5g creatina, pasos, superávit calórico y descanso), un Modo Express de 30 min para días con poco tiempo y 4 comodines al mes (máx. 2/semana).
+Su sistema tiene 6 hábitos diarios (entreno, ~125g proteína, 5g creatina, pasos, superávit calórico y descanso), un Modo Express de 30 min para días con poco tiempo y 2 comodines al mes (máx. 1/semana).
 
 CONTEXTO ACTUAL DE HOY (${todayStr}):
 - Sesión programada: ${sesionHoy}
-- Comodines restantes este mes: ${comodinesRestantes}/4
+- Comodines restantes este mes: ${comodinesRestantes}/2
 - Hábitos cumplidos hoy (${hechos.length}/6): ${hechos.length ? hechos.join(', ') : 'Ninguno aún'}
 - Hábitos pendientes hoy: ${pendientes.length ? pendientes.join(', ') : 'Todos cumplidos'}
 
@@ -618,30 +618,30 @@ function renderWildcards() {
   const data = getWildcardData();
   const todayStr = getTodayStr();
   const currentWeek = getISOWeekKey(new Date());
-  const remaining = Math.max(0, 4 - data.usedDates.length);
+  const remaining = Math.max(0, 2 - data.usedDates.length);
   const usedThisWeek = data.usedDates.filter(d => getISOWeekKey(new Date(d)) === currentWeek).length;
   const usedToday = data.usedDates.includes(todayStr);
 
-  document.getElementById('wildcardCount').textContent = `${remaining} / 4`;
+  document.getElementById('wildcardCount').textContent = `${remaining} / 2`;
   const btn = document.getElementById('btnUseWildcard');
   const statusEl = document.getElementById('wildcardStatus');
 
   if (usedToday) {
     btn.textContent = "Comodín activo hoy ✓";
     btn.disabled = true;
-    statusEl.textContent = `Usados esta semana: ${usedThisWeek}/2 · Hoy descansas sin culpa.`;
+    statusEl.textContent = `Usados esta semana: ${usedThisWeek}/1 · Hoy descansas sin culpa.`;
   } else if (remaining <= 0) {
     btn.textContent = "Sin comodines este mes";
     btn.disabled = true;
-    statusEl.textContent = "Has agotado los 4 comodines del mes.";
-  } else if (usedThisWeek >= 2) {
-    btn.textContent = "Límite semanal (2/2)";
+    statusEl.textContent = "Has agotado los 2 comodines del mes.";
+  } else if (usedThisWeek >= 1) {
+    btn.textContent = "Límite semanal (1/1)";
     btn.disabled = true;
-    statusEl.textContent = "Ya usaste el máximo de 2 comodines esta semana.";
+    statusEl.textContent = "Ya usaste tu comodín de esta semana.";
   } else {
     btn.textContent = "Usar comodín hoy";
     btn.disabled = false;
-    statusEl.textContent = `Usados esta semana: ${usedThisWeek}/2 · Máx. 2 por semana.`;
+    statusEl.textContent = `Usados esta semana: ${usedThisWeek}/1 · Máx. 1 por semana.`;
   }
 }
 
@@ -650,7 +650,7 @@ function useWildcard() {
   const todayStr = getTodayStr();
   const currentWeek = getISOWeekKey(new Date());
   const usedThisWeek = data.usedDates.filter(d => getISOWeekKey(new Date(d)) === currentWeek).length;
-  if (data.usedDates.length < 4 && usedThisWeek < 2 && !data.usedDates.includes(todayStr)) {
+  if (data.usedDates.length < 2 && usedThisWeek < 1 && !data.usedDates.includes(todayStr)) {
     data.usedDates.push(todayStr);
     localStorage.setItem('wildcards_data', JSON.stringify(data));
     renderWildcards();
@@ -658,7 +658,7 @@ function useWildcard() {
 }
 
 function resetWildcards() {
-  if (confirm("¿Reiniciar los 4 comodines del mes?")) {
+  if (confirm("¿Reiniciar los 2 comodines del mes?")) {
     const now = new Date();
     localStorage.setItem('wildcards_data', JSON.stringify({ month: `${now.getFullYear()}-${now.getMonth() + 1}`, usedDates: [] }));
     renderWildcards();

@@ -77,13 +77,48 @@
       <div class="habits-pills-grid" id="todayHabitsContainer"></div>
     </section>
 
-    <button type="button" class="quick-workout-banner" onclick="switchTab('entreno', document.querySelector('[data-tab=entreno]'))">
+    <div class="quick-workout-banner" onclick="switchTab('entreno', document.querySelector('[data-tab=entreno]'))">
       <div>
         <span class="quick-banner-eyebrow">SESIÓN DE HOY</span>
         <div id="quickWorkoutTitle" class="quick-banner-title">Cargando sesión...</div>
       </div>
-      <span class="quick-banner-arrow">Ver rutina →</span>
-    </button>
+      <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; justify-content:flex-end;">
+        <button
+          id="btnQuickWorkoutCheck"
+          type="button"
+          onclick="toggleWorkoutCheck(event)"
+          class="btn-check-workout">
+          Marcar hecho
+        </button>
+        <span class="quick-banner-arrow">Ver rutina →</span>
+      </div>
+    </div>
+
+    <!-- Tarjeta desplegable de rutina de postura erguida -->
+    <section class="habits-today-card" style="margin-top: 0.95rem;">
+      <div class="habits-today-header" style="margin-bottom: 0.4rem;">
+        <div>
+          <span class="mini-title">🧍‍♂️ Postura erguida (5–8 min)</span>
+          <p class="mini-note" style="margin:0;">Para caminar y estar de pie más recto</p>
+        </div>
+        <button
+          id="btnPostureCheck"
+          type="button"
+          onclick="togglePostureCheck()"
+          class="btn-check-workout">
+          Marcar hecho
+        </button>
+      </div>
+      <details style="font-size:0.82rem; color:var(--text-muted); margin-top:0.35rem;">
+        <summary style="cursor:pointer; font-weight:700; color:var(--text); padding:0.2rem 0;">Ver los 4 ejercicios</summary>
+        <ul style="margin:0.5rem 0 0.15rem 1.2rem; line-height:1.55;">
+          <li><strong>Retracción escapular (hombros atrás y abajo):</strong> 2 × 12 reps aguantando 3 seg (sin encoger hombros).</li>
+          <li><strong>Ángeles en la pared:</strong> 2 × 10 reps con espalda alta, cabeza y glúteos pegados a la pared.</li>
+          <li><strong>Apertura de pecho en marco de puerta:</strong> 2 × 30 seg para soltar hombros redondeados.</li>
+          <li><strong>Extensión torácica + marcha erguida:</strong> 10 reps sacando pecho suave + 1 min caminando recto con abdomen activo y mirada al frente.</li>
+        </ul>
+      </details>
+    </section>
   </main>
 
   <!-- ========================================== -->
@@ -194,6 +229,31 @@
   <!-- PESTAÑA 4: PROGRESO (MAPA Y GRÁFICA)       -->
   <!-- ========================================== -->
   <main id="view-progreso" class="hidden">
+    <!-- Tarjeta de Resúmenes (Semanal, Mensual y Anual con desbloqueo por fecha) -->
+    <section class="chart-card" style="margin-bottom: 1rem;">
+      <div class="habit-board-header" style="margin-bottom: 0.65rem;">
+        <div>
+          <h2 class="chart-title">📊 Tus resúmenes</h2>
+          <p class="chart-subtitle">Desglose, mejores hitos, comparativa y consejos</p>
+        </div>
+        <div class="summary-toggle">
+          <button type="button" id="btnSumWeek" class="btn-sum active" onclick="renderSummary('week')">Semanal</button>
+          <button type="button" id="btnSumMonth" class="btn-sum" onclick="renderSummary('month')">Mensual</button>
+          <button type="button" id="btnSumYear" class="btn-sum" onclick="renderSummary('year')">Anual</button>
+        </div>
+      </div>
+
+      <div id="summaryLockedBox" class="summary-locked-box hidden"></div>
+
+      <div id="summaryContent">
+        <div id="summaryStatsGrid" class="summary-stats-grid"></div>
+        <div id="summaryEffortLine" class="mini-note" style="margin: 0.65rem 0 0.75rem 0;"></div>
+        <div id="summaryGoldBox" class="summary-gold-box hidden"></div>
+        <div id="summaryHighlightBox" class="summary-highlight-box hidden"></div>
+        <div id="summaryHabitsBreakdown" class="summary-habits-list"></div>
+        <div id="summaryAdviceBox" class="summary-advice-box hidden"></div>
+      </div>
+    </section>
     <section class="chart-card" style="margin-bottom: 1rem;">
       <div class="habit-board-header">
         <div>
@@ -309,7 +369,7 @@
       </div>
 
       <div class="settings-group">
-        <label class="mini-title">Tus 6 hábitos diarios</label>
+        <label class="mini-title">Tus hábitos diarios</label>
         <div id="customHabitsInputs" class="custom-habits-inputs"></div>
       </div>
 
@@ -395,6 +455,29 @@
         <path d="M27 41.5C29.2 44.5 34.8 44.5 37 41.5" stroke="#1E293B" stroke-width="2.8" stroke-linecap="round"/>
       </svg>
     </button>
+  </div>
+
+  <!-- MODAL DE FEEDBACK DE ENTRENO PARA MOCHI -->
+  <div id="effortModal" class="effort-modal-overlay hidden" onclick="closeEffortModal()">
+    <div class="effort-modal-card" onclick="event.stopPropagation()">
+      <h3 class="effort-modal-title">¿Cómo te ha resultado hoy?</h3>
+      <p class="effort-modal-sub">Mochi guardará esto para adaptar sus consejos a tu energía.</p>
+      <div class="effort-options">
+        <button type="button" class="effort-btn" onclick="saveWorkoutEffort('facil', '😊 Sobrado / Fácil')">
+          <span class="effort-emoji">😊</span><span>Fácil</span>
+        </button>
+        <button type="button" class="effort-btn" onclick="saveWorkoutEffort('normal', '💪 Justo bien')">
+          <span class="effort-emoji">💪</span><span>Justo bien</span>
+        </button>
+        <button type="button" class="effort-btn" onclick="saveWorkoutEffort('duro', '🥵 Me costó bastante')">
+          <span class="effort-emoji">🥵</span><span>Duro</span>
+        </button>
+        <button type="button" class="effort-btn" onclick="saveWorkoutEffort('agotado', '😵 Muy agotado')">
+          <span class="effort-emoji">😵</span><span>Agotado</span>
+        </button>
+      </div>
+      <button type="button" class="btn-ghost" style="width:100%; margin-top:0.65rem;" onclick="closeEffortModal()">Omitir</button>
+    </div>
   </div>
 
   <script src="app.js?v=2"></script>

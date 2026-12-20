@@ -11,7 +11,8 @@ const DEFAULT_USER_SETTINGS = {
     { id: "creatine",label: "⚡ Tomar creatina (5g)",   color: "#0D9488" },
     { id: "steps",   label: "👣 Cumplir pasos",        color: "#2E7D5B" },
     { id: "surplus", label: "🍚 Superávit / Comidas",  color: "#5B679A" },
-    { id: "sleep",   label: "🌙 Dormir +7.5h",         color: "#EAB308" }
+    { id: "sleep",   label: "🌙 Dormir +7.5h",         color: "#EAB308" },
+    { id: "posture", label: "🧍‍♂️ Postura erguida",    color: "#EC4899" }
   ]
 };
 
@@ -109,6 +110,12 @@ function getUserSettings() {
     s = JSON.parse(JSON.stringify(DEFAULT_USER_SETTINGS));
     localStorage.setItem('david_user_settings', JSON.stringify(s));
   }
+
+  if (!s.habits.some(h => h.id === 'posture')) {
+    s.habits.push({ id: "posture", label: "🧍‍♂️ Postura erguida", color: "#EC4899" });
+    localStorage.setItem('david_user_settings', JSON.stringify(s));
+  }
+
   return s;
 }
 
@@ -178,6 +185,10 @@ function init() {
   renderHabitRewards();
   renderChart();
   renderWeightGoals();
+  updateDaySelectorLabels();
+  updateQuickWorkoutCheckUI();
+  updatePostureCardUI();
+  renderSummary();
 }
 
 function switchTab(tab, btn) {
@@ -195,6 +206,7 @@ function switchTab(tab, btn) {
   } else if (tab === 'progreso') {
     renderHabitMatrix();
     renderChart();
+    renderSummary();
   } else if (tab === 'premios') {
     renderHabitRewards();
     renderWeightGoals();
@@ -294,14 +306,26 @@ function buildExamFullBodyPlan() {
 function getPlanForDay(dia) {
   const routines = getRoutineStore();
   if (isExamMode) {
-    if (dia === 3) return buildExamFullBodyPlan();
-    if (dia === 6) return routines[6];
+    const autoWorkouts = getAutoWorkoutsStore();
+    const autoEvents = autoWorkouts[dia] || [];
+    const workout = autoEvents.find(ev => ev.category === 'entreno');
+
+    if (workout) {
+      const t = workout.title.toLowerCase();
+      if (t.includes('full body') || t.includes('gym') || t.includes('💪')) {
+        return buildExamFullBodyPlan();
+      }
+      if (t.includes('carrera') || t.includes('🏃')) {
+        return routines[6];
+      }
+    }
+
     return {
-      titulo: "Modo Exámenes · Estudio y Pasos",
+      titulo: "Modo Exámenes · Estudio y Descanso Activo",
       esGym: false,
       bloques: [
         { nombre: "Prioridad académica", objetivo: "Sin gastar comodín", nota: "Semana reducida a 2 entrenamientos (1 Full Body + 1 rodaje suave)" },
-        { nombre: "Pasos + Creatina + Proteína", objetivo: "8.000 - 10.000 pasos", nota: "Mantén pasos repartidos, 5g creatina y ~125g proteína" }
+        { nombre: "Pausas activas + Creatina", objetivo: "2 × 30 min", nota: "Dos paseos cortos tras estudiar · Mantén 5g creatina y ~125g proteína" }
       ]
     };
   }
@@ -369,6 +393,7 @@ function renderSession() {
       ${rowsHtml || '<div class="guide-row"><div class="guide-note">No hay ejercicios marcados con ⚡ para este día. Desactiva Modo Express y toca ⚡ en los ejercicios clave.</div></div>'}
     </div>
   `;
+  updateQuickWorkoutCheckUI();
 }
 
 function addExerciseToDay() {
@@ -567,6 +592,12 @@ async function handleChatSubmit(e) {
   const pendientes = habitsList.filter(h => !doneIds.includes(h.id)).map(h => h.label);
   const sesionHoy = document.getElementById('sessionBadge').textContent;
   const comodinesRestantes = Math.max(0, 2 - getWildcardData().usedDates.length);
+  const effortLog = JSON.parse(localStorage.getItem('david_workout_effort_log') || '{}');
+  const recentEfforts = Object.entries(effortLog)
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, 5)
+    .map(([fecha, info]) => `${fecha}: ${info.session || 'Entreno'} → ${info.label}`)
+    .join(' | ');
 
   const systemPrompt = `Eres Mochi, un coach personal cercano, práctico y directo para ${s.userName}.
 Contexto: ${s.coachContext}
@@ -578,6 +609,7 @@ CONTEXTO ACTUAL DE HOY (${todayStr}):
 - Comodines restantes este mes: ${comodinesRestantes}/2
 - Hábitos cumplidos hoy (${hechos.length}/6): ${hechos.length ? hechos.join(', ') : 'Ninguno aún'}
 - Hábitos pendientes hoy: ${pendientes.length ? pendientes.join(', ') : 'Todos cumplidos'}
+- Sensaciones en últimos entrenamientos: ${recentEfforts || 'Sin registros aún'}
 
 Responde en español, con tono cercano, directo y enfocado en hipertrofia, sobrecarga progresiva y superávit calórico limpio.`;
 
@@ -614,6 +646,9 @@ function toggleHabit(dateStr, habitId) {
   renderTodayHabits();
   renderHabitMatrix();
   renderHabitRewards();
+  updateQuickWorkoutCheckUI();
+  updatePostureCardUI();
+  renderSummary();
 }
 
 function renderTodayHabits() {
@@ -1358,12 +1393,18 @@ function recalculateAutoWorkouts(triggerAI = false) {
   CAL_DAYS_ORDER.forEach(d => {
     if (usedWorkoutDays.has(d.id)) return;
     const dayEvents = store[d.id] || [];
-    assignedByDay[d.id] = scheduleSplitWalkBlocksForDay(dayEvents);
+    if (isExamMode) {
+      assignedByDay[d.id] = scheduleExamStudyWalksForDay(dayEvents);
+    } else {
+      assignedByDay[d.id] = scheduleSplitWalkBlocksForDay(dayEvents);
+    }
   });
 
   localStorage.setItem('david_auto_workouts', JSON.stringify(assignedByDay));
   localStorage.setItem('david_schedule_algo_version', `${SCHEDULE_ALGO_VERSION}_${isExamMode ? 'exam' : 'normal'}`);
   renderWeeklyCalendar();
+  updateDaySelectorLabels();
+  renderSession();
 
   if (triggerAI) {
     clearTimeout(aiScheduleDebounceTimer);
@@ -1448,7 +1489,7 @@ function renderWeeklyCalendar() {
 
   const dayColumnsHtml = CAL_DAYS_ORDER.map(d => {
     const userEvents = (store[d.id] || []).map((ev, idx) => ({ ...ev, idx, isAuto: false }));
-    const autoEvents = (autoWorkouts[d.id] || []).map(ev => ({ ...ev, isAuto: true }));
+    const autoEvents = (autoWorkouts[d.id] || []).map((ev, idx) => ({ ...ev, idx, isAuto: true }));
     const allEvents = [...userEvents, ...autoEvents];
 
     const blocksHtml = allEvents.map(ev => {
@@ -1458,9 +1499,12 @@ function renderWeeklyCalendar() {
       const topPx = (startH - CAL_START_HOUR) * CAL_PX_PER_HOUR;
       const heightPx = Math.max(24, durationH * CAL_PX_PER_HOUR - 2);
       const catClass = `cat-${ev.category || 'clase'}`;
-      const clickAttr = ev.isAuto ? '' : `onclick="deleteCalendarEvent(${d.id}, ${ev.idx})"`;
+      const isEditableWorkout = ev.isAuto && ev.category === 'entreno';
+      const clickAttr = ev.isAuto
+        ? (isEditableWorkout ? `onclick="editAutoWorkout(${d.id}, ${ev.idx})"` : '')
+        : `onclick="deleteCalendarEvent(${d.id}, ${ev.idx})"`;
       const titleAttr = ev.isAuto
-        ? `${ev.start}-${ev.end} · ${ev.title} (Asignado automáticamente)`
+        ? (isEditableWorkout ? `${ev.start}-${ev.end} · ${ev.title} (Toca para mover de día/hora)` : `${ev.start}-${ev.end} · ${ev.title} (Asignado automáticamente)`)
         : `${ev.start}-${ev.end} · ${ev.title} (Toca para borrar)`;
 
       return `
@@ -1502,6 +1546,504 @@ function renderWeeklyCalendar() {
       <div>${resumenDias}</div>
       ${aiNote ? `<div style="margin-top:0.45rem; padding-top:0.45rem; border-top:1px dashed #B6DEC9;">${formatMarkdownBasic(aiNote)}</div>` : ''}
     `;
+  }
+}
+
+// ==========================================
+// CHECK RÁPIDO, POSTURA ERGUIDA Y ESFUERZO
+// ==========================================
+function toggleWorkoutCheck(event) {
+  if (event) event.stopPropagation();
+  const todayStr = getTodayStr();
+  const log = getHabitsLog();
+  const wasDone = (log[todayStr] || []).includes('workout');
+
+  toggleHabit(todayStr, 'workout');
+
+  if (!wasDone) {
+    openEffortModal();
+  }
+}
+
+function togglePostureCheck() {
+  toggleHabit(getTodayStr(), 'posture');
+  updatePostureCardUI();
+}
+
+function updatePostureCardUI() {
+  const btn = document.getElementById('btnPostureCheck');
+  if (!btn) return;
+  const isDone = (getHabitsLog()[getTodayStr()] || []).includes('posture');
+  btn.textContent = isDone ? '✓ Postura hecha' : 'Marcar hecho';
+  btn.classList.toggle('active', isDone);
+}
+
+function updateQuickWorkoutCheckUI() {
+  const btn = document.getElementById('btnQuickWorkoutCheck');
+  if (!btn) return;
+  const isDone = (getHabitsLog()[getTodayStr()] || []).includes('workout');
+  btn.textContent = isDone ? '✓ Entreno hecho' : 'Marcar hecho';
+  btn.classList.toggle('active', isDone);
+}
+
+function openEffortModal() {
+  const modal = document.getElementById('effortModal');
+  if (modal) modal.classList.remove('hidden');
+}
+
+function closeEffortModal() {
+  const modal = document.getElementById('effortModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function saveWorkoutEffort(level, label) {
+  const todayStr = getTodayStr();
+  const effortLog = JSON.parse(localStorage.getItem('david_workout_effort_log') || '{}');
+  const sessionTitle = (document.getElementById('quickWorkoutTitle')?.textContent || '').trim();
+
+  effortLog[todayStr] = { level, label, session: sessionTitle };
+  localStorage.setItem('david_workout_effort_log', JSON.stringify(effortLog));
+  closeEffortModal();
+  renderSummary();
+}
+
+// ==========================================
+// SINCRONIZACIÓN Y EDICIÓN DEL CALENDARIO
+// ==========================================
+function updateDaySelectorLabels() {
+  const selector = document.getElementById('daySelector');
+  if (!selector) return;
+  const autoWorkouts = getAutoWorkoutsStore();
+
+  const defaultLabels = {
+    1: 'Lunes · Gimnasio (Push)',
+    2: 'Martes · Descanso / Pasos',
+    3: 'Miércoles · Gimnasio (Pull)',
+    4: 'Jueves · Descanso / Pasos',
+    5: 'Viernes · Gimnasio (Legs)',
+    6: 'Sábado · Carrera suave',
+    0: 'Domingo · Descanso total'
+  };
+
+  Array.from(selector.options).forEach(opt => {
+    const d = parseInt(opt.value, 10);
+    const dayInfo = CAL_DAYS_ORDER.find(x => x.id === d);
+    const dayName = dayInfo ? dayInfo.full : '';
+
+    if (!isExamMode) {
+      opt.textContent = defaultLabels[d] || dayName;
+      return;
+    }
+
+    const workout = (autoWorkouts[d] || []).find(ev => ev.category === 'entreno');
+    if (workout) {
+      const t = workout.title.toLowerCase();
+      if (t.includes('full body') || t.includes('gym') || t.includes('💪')) {
+        opt.textContent = `${dayName} · Gimnasio (Full Body PPL)`;
+      } else if (t.includes('carrera') || t.includes('🏃')) {
+        opt.textContent = `${dayName} · Carrera Suave`;
+      } else {
+        opt.textContent = `${dayName} · ${workout.title}`;
+      }
+    } else {
+      opt.textContent = `${dayName} · Estudio y pausas activas`;
+    }
+  });
+}
+
+function scheduleExamStudyWalksForDay(dayEvents) {
+  const tempEvents = [...dayEvents];
+  const blocks = [];
+  const dur = 0.5;
+
+  for (let i = 0; i < 2; i++) {
+    const freeSlots = findFreeSlotsForDay(tempEvents, dur, 0.25, 8.0, 21.5);
+    if (!freeSlots.length) break;
+
+    let bestChoice = null;
+    freeSlots.forEach(slot => {
+      const scored = scoreFreeSlotForActivity(slot, dur, dayEvents, 'walk');
+      if (!bestChoice || scored.score > bestChoice.score) {
+        bestChoice = scored;
+      }
+    });
+
+    const startH = bestChoice.start;
+    const endH = startH + dur;
+    blocks.push({
+      start: formatHoursToTime(startH),
+      end: formatHoursToTime(endH),
+      title: '🚶‍♂️ Pausa activa (30m)',
+      category: 'paseo'
+    });
+
+    tempEvents.push({
+      start: formatHoursToTime(Math.max(7.0, startH - 2.5)),
+      end: formatHoursToTime(Math.min(23.0, endH + 2.5))
+    });
+  }
+
+  return blocks.sort((a, b) => a.start.localeCompare(b.start));
+}
+
+function editAutoWorkout(dayId, idx) {
+  const autoWorkouts = getAutoWorkoutsStore();
+  if (!autoWorkouts[dayId] || !autoWorkouts[dayId][idx]) return;
+
+  const ev = autoWorkouts[dayId][idx];
+  const dayNames = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 0: 'Domingo' };
+
+  const newDayInput = prompt(
+    `Mover "${ev.title}" (${dayNames[dayId]} ${ev.start}–${ev.end})\n\n¿A qué día lo pasas?\n1=Lun, 2=Mar, 3=Mié, 4=Jue, 5=Vie, 6=Sáb, 0=Dom`,
+    String(dayId)
+  );
+  if (newDayInput === null) return;
+
+  const newDayId = parseInt(newDayInput.trim(), 10);
+  if (isNaN(newDayId) || newDayId < 0 || newDayId > 6) {
+    alert("Día no válido. Usa un número del 0 (Dom) al 6 (Sáb).");
+    return;
+  }
+
+  const newStartInput = prompt(`¿A qué hora quieres empezar? (formato HH:MM)`, ev.start);
+  if (newStartInput === null) return;
+  const newStart = newStartInput.trim();
+  if (!/^\d{2}:\d{2}$/.test(newStart)) {
+    alert("Formato de hora no válido. Usa HH:MM (ej. 18:00).");
+    return;
+  }
+
+  const durationH = Math.max(0.25, parseTimeToHours(ev.end) - parseTimeToHours(ev.start));
+  const newEnd = formatHoursToTime(parseTimeToHours(newStart) + durationH);
+
+  autoWorkouts[dayId].splice(idx, 1);
+  autoWorkouts[newDayId] = (autoWorkouts[newDayId] || []).filter(item => item.category === 'entreno');
+  autoWorkouts[newDayId].push({ ...ev, start: newStart, end: newEnd });
+
+  const store = getWeekCalendarEvents();
+  const oldDayHasWorkout = autoWorkouts[dayId].some(item => item.category === 'entreno');
+  if (!oldDayHasWorkout) {
+    autoWorkouts[dayId] = isExamMode
+      ? scheduleExamStudyWalksForDay(store[dayId] || [])
+      : scheduleSplitWalkBlocksForDay(store[dayId] || []);
+  }
+
+  localStorage.setItem('david_auto_workouts', JSON.stringify(autoWorkouts));
+  renderWeeklyCalendar();
+  updateDaySelectorLabels();
+  renderSession();
+}
+
+// ==========================================
+// RESÚMENES (SEMANAL, MENSUAL Y ANUAL)
+// ==========================================
+let currentSummaryPeriod = 'week';
+
+const HABIT_ADVICE_MAP = {
+  workout: "Si vas justo de tiempo o energía, activa el Modo Express (30 min): vale mucho más cumplir corto que fallar.",
+  protein: "Asegura una fuente rápida de proteína en desayuno y merienda (huevos, yogur griego, pavo o batido) para llegar a ~125g sin atragantarte en la cena.",
+  creatine: "Deja el bote de creatina al lado del vaso del desayuno o la botella de agua para no olvidarla ningún día.",
+  steps: "Mete un paseo corto al terminar de comer o entre bloques para sumar pasos sin que se acumule todo por la noche.",
+  surplus: "Apóyate en comidas densas pero cómodas (avena, arroz, frutos secos, aceite de oliva) para llegar al superávit limpio sin sentirte pesado.",
+  sleep: "Ponte una alarma 30 minutos antes de dormir para desconectar pantallas y favorecer la recuperación muscular.",
+  posture: "Haz los 4 ejercicios de postura erguida en una pausa de la tarde o antes de salir a caminar: solo te llevan 5 minutos."
+};
+
+function isSummaryUnlocked(period, now) {
+  const day = now.getDay();
+  const date = now.getDate();
+  const month = now.getMonth();
+  const lastDayOfMonth = new Date(now.getFullYear(), month + 1, 0).getDate();
+
+  if (period === 'week') return day === 0;
+  if (period === 'month') return date === lastDayOfMonth;
+  if (period === 'year') return month === 11 && date === 31;
+  return false;
+}
+
+function formatDeltaBadge(current, previous, label) {
+  const diff = current - previous;
+  if (diff > 0) return `<span class="stat-delta up">▲ +${diff} vs. ${label}</span>`;
+  if (diff < 0) return `<span class="stat-delta down">▼ ${diff} vs. ${label}</span>`;
+  return `<span class="stat-delta same">= igual que ${label}</span>`;
+}
+
+function getMaxStreakInDates(dateKeys, log, minHabits = 4) {
+  const topDates = dateKeys.filter(k => (log[k] || []).length >= minHabits).sort();
+  let maxStreak = 0, currentStreak = 0, prevTime = null;
+
+  topDates.forEach(dStr => {
+    const [y, m, d] = dStr.split('-').map(Number);
+    const t = new Date(y, m - 1, d).getTime();
+    if (prevTime !== null && Math.round((t - prevTime) / 86400000) === 1) currentStreak++;
+    else currentStreak = 1;
+    if (currentStreak > maxStreak) maxStreak = currentStreak;
+    prevTime = t;
+  });
+
+  return maxStreak;
+}
+
+function renderSummary(period) {
+  if (period) currentSummaryPeriod = period;
+
+  const btnW = document.getElementById('btnSumWeek');
+  const btnM = document.getElementById('btnSumMonth');
+  const btnY = document.getElementById('btnSumYear');
+  if (btnW && btnM && btnY) {
+    btnW.classList.toggle('active', currentSummaryPeriod === 'week');
+    btnM.classList.toggle('active', currentSummaryPeriod === 'month');
+    btnY.classList.toggle('active', currentSummaryPeriod === 'year');
+  }
+
+  const lockedBox = document.getElementById('summaryLockedBox');
+  const contentBox = document.getElementById('summaryContent');
+  if (!lockedBox || !contentBox) return;
+
+  const now = new Date();
+  if (!isSummaryUnlocked(currentSummaryPeriod, now)) {
+    contentBox.classList.add('hidden');
+    lockedBox.classList.remove('hidden');
+
+    let unlockMsg = '';
+    if (currentSummaryPeriod === 'week') {
+      const daysLeft = now.getDay() === 0 ? 0 : 7 - now.getDay();
+      unlockMsg = `<strong>Resumen semanal bloqueado</strong><br>Se desbloquea cada <strong>domingo</strong>. Te faltan <strong>${daysLeft} día${daysLeft === 1 ? '' : 's'}</strong> para abrir el de esta semana.`;
+    } else if (currentSummaryPeriod === 'month') {
+      const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      const daysLeft = lastDay - now.getDate();
+      unlockMsg = `<strong>Resumen mensual bloqueado</strong><br>Se desbloquea el <strong>último día del mes</strong> (día ${lastDay}). Te faltan <strong>${daysLeft} día${daysLeft === 1 ? '' : 's'}</strong>.`;
+    } else {
+      const endOfYear = new Date(now.getFullYear(), 11, 31);
+      const daysLeft = Math.ceil((endOfYear - now) / 86400000);
+      unlockMsg = `<strong>Resumen anual bloqueado</strong><br>Se desbloquea solo el <strong>31 de diciembre</strong>. Te faltan <strong>${daysLeft} día${daysLeft === 1 ? '' : 's'}</strong> para ver tu año.`;
+    }
+
+    lockedBox.innerHTML = `<span class="summary-locked-icon">🔒</span>${unlockMsg}`;
+    return;
+  }
+
+  lockedBox.classList.add('hidden');
+  contentBox.classList.remove('hidden');
+
+  const gridEl = document.getElementById('summaryStatsGrid');
+  const effortEl = document.getElementById('summaryEffortLine');
+  const goldEl = document.getElementById('summaryGoldBox');
+  const highlightEl = document.getElementById('summaryHighlightBox');
+  const breakdownEl = document.getElementById('summaryHabitsBreakdown');
+  const adviceEl = document.getElementById('summaryAdviceBox');
+
+  const habitsList = getHabitsConfig();
+  const log = getHabitsLog();
+  const effortLog = JSON.parse(localStorage.getItem('david_workout_effort_log') || '{}');
+
+  const currentWeekKey = getISOWeekKey(now);
+  const prevWeekKey = getISOWeekKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7));
+
+  const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-`;
+  const prevMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const prevMonthPrefix = `${prevMonthDate.getFullYear()}-${String(prevMonthDate.getMonth() + 1).padStart(2, '0')}-`;
+
+  const currentYearPrefix = `${now.getFullYear()}-`;
+  const prevYearPrefix = `${now.getFullYear() - 1}-`;
+  const prevLabel = currentSummaryPeriod === 'year' ? 'año ant.' : (currentSummaryPeriod === 'month' ? 'mes ant.' : 'sem. ant.');
+
+  const dayOfWeek = now.getDay();
+  const totalDaysExpected = currentSummaryPeriod === 'year'
+    ? Math.ceil((now - new Date(now.getFullYear(), 0, 0)) / 86400000)
+    : (currentSummaryPeriod === 'month' ? now.getDate() : (dayOfWeek === 0 ? 7 : dayOfWeek));
+
+  const isInPeriod = (dateStr) => {
+    if (currentSummaryPeriod === 'year') return dateStr.startsWith(currentYearPrefix);
+    if (currentSummaryPeriod === 'month') return dateStr.startsWith(currentMonthPrefix);
+    const [y, m, d] = dateStr.split('-').map(Number);
+    return getISOWeekKey(new Date(y, m - 1, d)) === currentWeekKey;
+  };
+
+  const isInPrevPeriod = (dateStr) => {
+    if (currentSummaryPeriod === 'year') return dateStr.startsWith(prevYearPrefix);
+    if (currentSummaryPeriod === 'month') return dateStr.startsWith(prevMonthPrefix);
+    const [y, m, d] = dateStr.split('-').map(Number);
+    return getISOWeekKey(new Date(y, m - 1, d)) === prevWeekKey;
+  };
+
+  let totalPoints = 0, workouts = 0, topDays = 0;
+  let prevPoints = 0, prevWorkouts = 0, prevTopDays = 0;
+  const countsByHabit = {};
+  habitsList.forEach(h => { countsByHabit[h.id] = 0; });
+
+  const periodDateKeys = [];
+  const pointsByDay = {}, pointsByWeek = {}, pointsByMonth = {};
+
+  Object.keys(log).forEach(dateStr => {
+    const habits = log[dateStr] || [];
+    const pts = habits.length;
+
+    if (isInPeriod(dateStr)) {
+      periodDateKeys.push(dateStr);
+      totalPoints += pts;
+      if (habits.includes('workout')) workouts++;
+      if (pts >= 4) topDays++;
+      habits.forEach(id => {
+        if (countsByHabit[id] !== undefined) countsByHabit[id]++;
+      });
+
+      pointsByDay[dateStr] = pts;
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const wk = getISOWeekKey(new Date(y, m - 1, d));
+      pointsByWeek[wk] = (pointsByWeek[wk] || 0) + pts;
+      const mo = dateStr.slice(0, 7);
+      pointsByMonth[mo] = (pointsByMonth[mo] || 0) + pts;
+    } else if (isInPrevPeriod(dateStr)) {
+      prevPoints += pts;
+      if (habits.includes('workout')) prevWorkouts++;
+      if (pts >= 4) prevTopDays++;
+    }
+  });
+
+  const maxStreak = getMaxStreakInDates(periodDateKeys, log, 4);
+
+  gridEl.innerHTML = `
+    <div class="summary-stat-box">
+      <div class="summary-stat-num">${workouts}</div>
+      <div class="summary-stat-label">💪 Entrenos</div>
+      ${formatDeltaBadge(workouts, prevWorkouts, prevLabel)}
+    </div>
+    <div class="summary-stat-box">
+      <div class="summary-stat-num">${totalPoints}</div>
+      <div class="summary-stat-label">⭐ Puntos</div>
+      ${formatDeltaBadge(totalPoints, prevPoints, prevLabel)}
+    </div>
+    <div class="summary-stat-box">
+      <div class="summary-stat-num">${topDays}</div>
+      <div class="summary-stat-label">🔥 Días top</div>
+      ${formatDeltaBadge(topDays, prevTopDays, prevLabel)}
+    </div>
+    <div class="summary-stat-box">
+      <div class="summary-stat-num">${maxStreak}</div>
+      <div class="summary-stat-label">🔗 Racha máx.</div>
+      <span class="stat-delta same">días ≥4 hábitos</span>
+    </div>
+  `;
+
+  if (effortEl) {
+    const counts = { facil: 0, normal: 0, duro: 0, agotado: 0 };
+    Object.entries(effortLog).forEach(([dateStr, info]) => {
+      if (isInPeriod(dateStr) && info && counts[info.level] !== undefined) counts[info.level]++;
+    });
+    const totalEffort = counts.facil + counts.normal + counts.duro + counts.agotado;
+    effortEl.textContent = totalEffort === 0
+      ? 'Sensaciones: aún sin registros en este periodo.'
+      : `Sensaciones: 😊 ${counts.facil} · 💪 ${counts.normal} · 🥵 ${counts.duro} · 😵 ${counts.agotado}`;
+  }
+
+  if (goldEl) {
+    if (currentSummaryPeriod === 'year') {
+      const weightLog = JSON.parse(localStorage.getItem('david_weight_log') || '[]');
+      const goals = getWeightGoals();
+      const goalsDone = goals.filter(g => g.done).length;
+
+      let weightSummaryText = 'Añade registros de peso en Progreso para ver tu evolución anual.';
+      if (weightLog.length >= 2) {
+        const startW = weightLog[0].peso;
+        const endW = weightLog[weightLog.length - 1].peso;
+        const diffW = (endW - startW).toFixed(1);
+        const diffLabel = parseFloat(diffW) >= 0 ? `+${diffW} kg` : `${diffW} kg`;
+        weightSummaryText = `Empezaste en <strong>${startW.toFixed(1)} kg</strong> y terminas en <strong>${endW.toFixed(1)} kg</strong> (<strong>${diffLabel}</strong>).`;
+      } else if (weightLog.length === 1) {
+        weightSummaryText = `Peso registrado: <strong>${weightLog[0].peso.toFixed(1)} kg</strong>.`;
+      }
+
+      goldEl.classList.remove('hidden');
+      goldEl.innerHTML = `
+        <div class="summary-gold-title">✨ Tu Resumen de Oro ${now.getFullYear()}</div>
+        <div>${weightSummaryText}<br>Has desbloqueado <strong>${goalsDone} / ${goals.length} objetivos</strong> de tu lista de premios.</div>
+      `;
+    } else {
+      goldEl.classList.add('hidden');
+    }
+  }
+
+  if (highlightEl) {
+    if (currentSummaryPeriod === 'week') {
+      const entries = Object.entries(pointsByDay).sort((a, b) => b[1] - a[1]);
+      if (entries.length) {
+        const [bestDate, bestPts] = entries[0];
+        const [y, m, d] = bestDate.split('-').map(Number);
+        const dayName = new Date(y, m - 1, d).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' });
+        highlightEl.classList.remove('hidden');
+        highlightEl.innerHTML = `
+          <div class="summary-highlight-title">🏆 Tu día top de la semana</div>
+          <div>El <strong>${dayName}</strong> clavaste <strong>${bestPts} / ${habitsList.length} hábitos</strong>. ¡Intenta repetir esa misma organización de horarios!</div>
+        `;
+      } else highlightEl.classList.add('hidden');
+    } else if (currentSummaryPeriod === 'month') {
+      const entries = Object.entries(pointsByWeek).sort((a, b) => b[1] - a[1]);
+      if (entries.length) {
+        const [bestWk, bestPts] = entries[0];
+        const [, worstPts] = entries[entries.length - 1];
+        const extraExamNote = isExamMode
+          ? ' Este mes activaste el <strong>Modo Exámenes</strong>, así que es normal si alguna semana fue más floja: tus comodines quedaron a salvo.'
+          : ' Piensa qué hiciste diferente en tu mejor semana para replicarlo en las demás.';
+        highlightEl.classList.remove('hidden');
+        highlightEl.innerHTML = `
+          <div class="summary-highlight-title">🏆 Tu semana perfecta del mes</div>
+          <div>Fue la semana <strong>${bestWk}</strong> con <strong>${bestPts} puntos</strong>${entries.length > 1 ? ` (la más floja tuvo ${worstPts} pts)` : ''}.${extraExamNote}</div>
+        `;
+      } else highlightEl.classList.add('hidden');
+    } else {
+      const entries = Object.entries(pointsByMonth).sort((a, b) => b[1] - a[1]);
+      if (entries.length) {
+        const [bestMo, bestPts] = entries[0];
+        const [y, m] = bestMo.split('-').map(Number);
+        const monthName = new Date(y, m - 1, 1).toLocaleDateString('es-ES', { month: 'long' });
+        highlightEl.classList.remove('hidden');
+        highlightEl.innerHTML = `
+          <div class="summary-highlight-title">🎉 Tu mes top del año</div>
+          <div><strong>${monthName.charAt(0).toUpperCase() + monthName.slice(1)}</strong> fue tu mejor mes con <strong>${bestPts} puntos</strong> totales. ¡Gran constancia!</div>
+        `;
+      } else highlightEl.classList.add('hidden');
+    }
+  }
+
+  const habitStats = habitsList.map(h => {
+    const done = countsByHabit[h.id] || 0;
+    const pct = totalDaysExpected > 0 ? Math.min(100, Math.round((done / totalDaysExpected) * 100)) : 0;
+    return { ...h, done, total: totalDaysExpected, pct };
+  }).sort((a, b) => a.pct - b.pct);
+
+  if (breakdownEl) {
+    breakdownEl.innerHTML = habitStats.map(h => `
+      <div class="sum-habit-row">
+        <div class="sum-habit-top">
+          <span class="sum-habit-name">${h.label}</span>
+          <span class="sum-habit-score">${h.done} / ${h.total} días (${h.pct}%)</span>
+        </div>
+        <div class="sum-habit-bar-bg">
+          <div class="sum-habit-bar-fill" style="width:${h.pct}%; background-color:${h.color};"></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  if (adviceEl) {
+    const weakest = habitStats.filter(h => h.pct < 80).slice(0, 2);
+    adviceEl.classList.remove('hidden');
+    if (weakest.length === 0) {
+      adviceEl.innerHTML = `
+        <div class="summary-advice-title">🌟 ¡Constancia impecable!</div>
+        <div>Llevas todos los hábitos por encima del 80% en este periodo. Mantén el ritmo y disfruta tus recompensas.</div>
+      `;
+    } else {
+      const tipsHtml = weakest.map(h => {
+        const tip = HABIT_ADVICE_MAP[h.id] || "Empieza con una versión pequeña hoy para no perder la racha.";
+        return `<li style="margin-top:0.25rem;"><strong>${h.label} (${h.done}/${h.total}):</strong> ${tip}</li>`;
+      }).join('');
+      adviceEl.innerHTML = `
+        <div class="summary-advice-title">💡 Para mejorar tus hábitos más flojos</div>
+        <ul style="margin:0.25rem 0 0 1.1rem;">${tipsHtml}</ul>
+      `;
+    }
   }
 }
 

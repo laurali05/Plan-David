@@ -176,6 +176,7 @@ function init() {
   }
 
   checkMissedWorkoutsAndApplyRules();
+  snapshotTodayWorkoutSchedule();
   renderPendingPenalties();
   renderTodayHabits();
   renderWildcards();
@@ -2105,7 +2106,10 @@ function checkMissedWorkoutsAndApplyRules() {
     const dayOfWeek = cursor.getDay();
 
     // Solo revisa si ese día tenía un entreno programado en el calendario
-    const hadScheduledWorkout = (autoWorkouts[dayOfWeek] || []).some(ev => ev.category === 'entreno');
+    const scheduledHistory = JSON.parse(localStorage.getItem('david_scheduled_history') || '{}');
+    const hadScheduledWorkout = scheduledHistory[dateStr] !== undefined
+      ? scheduledHistory[dateStr]
+      : (autoWorkouts[dayOfWeek] || []).some(ev => ev.category === 'entreno');
     const didWorkout = (habitsLog[dateStr] || []).includes('workout');
     const alreadyWildcard = wildcards.usedDates.includes(dateStr);
     const alreadyMissed = missedLog.includes(dateStr);
@@ -2239,6 +2243,21 @@ async function forceAppUpdate() {
     }
   } finally {
     window.location.reload(true);
+  }
+}
+
+// Guarda cada día qué fechas concretas (YYYY-MM-DD) tenían entreno programado
+function snapshotTodayWorkoutSchedule() {
+  const todayStr = getTodayStr();
+  const todayDow = new Date().getDay();
+  const autoWorkouts = getAutoWorkoutsStore();
+  const hadWorkoutToday = (autoWorkouts[todayDow] || []).some(ev => ev.category === 'entreno');
+
+  const history = JSON.parse(localStorage.getItem('david_scheduled_history') || '{}');
+  // Solo guarda la primera vez del día para que cambios posteriores no sobrescriban lo de hoy
+  if (history[todayStr] === undefined) {
+    history[todayStr] = hadWorkoutToday;
+    localStorage.setItem('david_scheduled_history', JSON.stringify(history));
   }
 }
 

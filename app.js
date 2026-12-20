@@ -176,19 +176,19 @@ function init() {
   }
 
   checkMissedWorkoutsAndApplyRules();
-  snapshotTodayWorkoutSchedule();
-  renderPendingPenalties();
   renderTodayHabits();
   renderWildcards();
   updateExamModeUI();
-  renderSession();
   renderWeeklyCalendar();
+  snapshotTodayWorkoutSchedule();
+  renderPendingPenalties();
+  updateDaySelectorLabels();
+  renderSession();
   renderChatMessages();
   renderHabitMatrix();
   renderHabitRewards();
   renderChart();
   renderWeightGoals();
-  updateDaySelectorLabels();
   updateQuickWorkoutCheckUI();
   updatePostureCardUI();
   renderSummary();
@@ -805,7 +805,10 @@ function renderWildcards() {
   const todayStr = getTodayStr();
   const currentWeek = getISOWeekKey(new Date());
   const remaining = Math.max(0, 2 - data.usedDates.length);
-  const usedThisWeek = data.usedDates.filter(d => getISOWeekKey(new Date(d)) === currentWeek).length;
+  const usedThisWeek = data.usedDates.filter(d => {
+    const [wy, wm, wd] = d.split('-').map(Number);
+    return getISOWeekKey(new Date(wy, wm - 1, wd)) === currentWeek;
+  }).length;
   const usedToday = data.usedDates.includes(todayStr);
 
   document.getElementById('wildcardCount').textContent = `${remaining} / 2`;
@@ -837,7 +840,10 @@ function useWildcard() {
   const data = getWildcardData();
   const todayStr = getTodayStr();
   const currentWeek = getISOWeekKey(new Date());
-  const usedThisWeek = data.usedDates.filter(d => getISOWeekKey(new Date(d)) === currentWeek).length;
+  const usedThisWeek = data.usedDates.filter(d => {
+    const [wy, wm, wd] = d.split('-').map(Number);
+    return getISOWeekKey(new Date(wy, wm - 1, wd)) === currentWeek;
+  }).length;
   if (data.usedDates.length < 2 && usedThisWeek < 1 && !data.usedDates.includes(todayStr)) {
     data.usedDates.push(todayStr);
     localStorage.setItem('david_wildcards_data', JSON.stringify(data));
@@ -1224,7 +1230,7 @@ function scheduleSplitWalkBlocksForDay(dayEvents) {
       placedBlocks.push({
         start: formatHoursToTime(startH),
         end: formatHoursToTime(endH),
-        title: '🚶‍♀️ Paseo (40m)',
+        title: '🚶‍♂️ Paseo (40m)',
         category: 'paseo'
       });
 
@@ -1306,7 +1312,7 @@ function scheduleSplitWalkBlocksForDay(dayEvents) {
       adaptiveBlocks.push({
         start: formatHoursToTime(startH),
         end: formatHoursToTime(endH),
-        title: `🚶‍♀️ Paseo (${durMins}m)`,
+        title: `🚶‍♂️ Paseo (${durMins}m)`,
         category: 'paseo'
       });
 
@@ -1336,7 +1342,26 @@ function recalculateAutoWorkouts(triggerAI = false) {
   const assignedByDay = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
   const usedWorkoutDays = new Set();
 
+  // 1. Rescatamos los entrenos movidos manualmente para no duplicarlos ni perderlos
+  const prevAuto = getAutoWorkoutsStore();
+  const manualWorkoutTitles = new Set();
+
+  CAL_DAYS_ORDER.forEach(d => {
+    const manuals = (prevAuto[d.id] || []).filter(ev => ev.category === 'entreno' && ev.isManual);
+    if (manuals.length > 0) {
+      assignedByDay[d.id].push(...manuals);
+      usedWorkoutDays.add(d.id);
+      manuals.forEach(m => manualWorkoutTitles.add(m.title.toLowerCase()));
+    }
+  });
+
+  // 2. Colocamos automáticamente solo los que no fueron movidos manualmente
   sessionsToPlace.forEach(sess => {
+    if (manualWorkoutTitles.has(sess.label.toLowerCase()) ||
+        [...manualWorkoutTitles].some(t => t.includes(sess.label.toLowerCase()))) {
+      return;
+    }
+
     let placed = false;
 
     for (const d of sess.preferredDays) {
@@ -1392,7 +1417,7 @@ function recalculateAutoWorkouts(triggerAI = false) {
     }
   });
 
-  // Días sin entreno principal: bloques de paseo espaciados que suman el objetivo de pasos (también en Modo Exámenes)
+  // 3. Días sin entreno principal: bloques de paseo espaciados
   CAL_DAYS_ORDER.forEach(d => {
     if (usedWorkoutDays.has(d.id)) return;
     const dayEvents = store[d.id] || [];
@@ -1721,7 +1746,7 @@ function editAutoWorkout(dayId, idx) {
 
   autoWorkouts[dayId].splice(idx, 1);
   autoWorkouts[newDayId] = (autoWorkouts[newDayId] || []).filter(item => item.category === 'entreno');
-  autoWorkouts[newDayId].push({ ...ev, start: newStart, end: newEnd });
+  autoWorkouts[newDayId].push({ ...ev, start: newStart, end: newEnd, isManual: true });
 
   const store = getWeekCalendarEvents();
   const oldDayHasWorkout = autoWorkouts[dayId].some(item => item.category === 'entreno');
@@ -1804,27 +1829,8 @@ function renderSummary(period) {
   if (!lockedBox || !contentBox) return;
 
   const now = new Date();
-  if (!isSummaryUnlocked(currentSummaryPeriod, now)) {
-    contentBox.classList.add('hidden');
-    lockedBox.classList.remove('hidden');
-
-    let unlockMsg = '';
-    if (currentSummaryPeriod === 'week') {
-      const daysLeft = now.getDay() === 0 ? 0 : 7 - now.getDay();
-      unlockMsg = `<strong>Resumen semanal bloqueado</strong><br>Se desbloquea cada <strong>domingo</strong>. Te faltan <strong>${daysLeft} día${daysLeft === 1 ? '' : 's'}</strong> para abrir el de esta semana.`;
-    } else if (currentSummaryPeriod === 'month') {
-      const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-      const daysLeft = lastDay - now.getDate();
-      unlockMsg = `<strong>Resumen mensual bloqueado</strong><br>Se desbloquea el <strong>último día del mes</strong> (día ${lastDay}). Te faltan <strong>${daysLeft} día${daysLeft === 1 ? '' : 's'}</strong>.`;
-    } else {
-      const endOfYear = new Date(now.getFullYear(), 11, 31);
-      const daysLeft = Math.ceil((endOfYear - now) / 86400000);
-      unlockMsg = `<strong>Resumen anual bloqueado</strong><br>Se desbloquea solo el <strong>31 de diciembre</strong>. Te faltan <strong>${daysLeft} día${daysLeft === 1 ? '' : 's'}</strong> para ver tu año.`;
-    }
-
-    lockedBox.innerHTML = `<span class="summary-locked-icon">🔒</span>${unlockMsg}`;
-    return;
-  }
+  const isClosingDay = isSummaryUnlocked(currentSummaryPeriod, now);
+  const offset = isClosingDay ? 0 : 1;
 
   lockedBox.classList.add('hidden');
   contentBox.classList.remove('hidden');
@@ -1840,21 +1846,26 @@ function renderSummary(period) {
   const log = getHabitsLog();
   const effortLog = JSON.parse(localStorage.getItem('david_workout_effort_log') || '{}');
 
-  const currentWeekKey = getISOWeekKey(now);
-  const prevWeekKey = getISOWeekKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7));
+  const targetWeekDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (7 * offset));
+  const prevWeekDate = new Date(targetWeekDate.getFullYear(), targetWeekDate.getMonth(), targetWeekDate.getDate() - 7);
+  const currentWeekKey = getISOWeekKey(targetWeekDate);
+  const prevWeekKey = getISOWeekKey(prevWeekDate);
 
-  const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-`;
-  const prevMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const targetMonthDate = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+  const prevMonthDate = new Date(targetMonthDate.getFullYear(), targetMonthDate.getMonth() - 1, 1);
+  const currentMonthPrefix = `${targetMonthDate.getFullYear()}-${String(targetMonthDate.getMonth() + 1).padStart(2, '0')}-`;
   const prevMonthPrefix = `${prevMonthDate.getFullYear()}-${String(prevMonthDate.getMonth() + 1).padStart(2, '0')}-`;
 
-  const currentYearPrefix = `${now.getFullYear()}-`;
-  const prevYearPrefix = `${now.getFullYear() - 1}-`;
+  const targetYear = now.getFullYear() - offset;
+  const currentYearPrefix = `${targetYear}-`;
+  const prevYearPrefix = `${targetYear - 1}-`;
   const prevLabel = currentSummaryPeriod === 'year' ? 'año ant.' : (currentSummaryPeriod === 'month' ? 'mes ant.' : 'sem. ant.');
 
-  const dayOfWeek = now.getDay();
   const totalDaysExpected = currentSummaryPeriod === 'year'
-    ? Math.ceil((now - new Date(now.getFullYear(), 0, 0)) / 86400000)
-    : (currentSummaryPeriod === 'month' ? now.getDate() : (dayOfWeek === 0 ? 7 : dayOfWeek));
+    ? ((targetYear % 4 === 0 && (targetYear % 100 !== 0 || targetYear % 400 === 0)) ? 366 : 365)
+    : (currentSummaryPeriod === 'month'
+        ? new Date(targetMonthDate.getFullYear(), targetMonthDate.getMonth() + 1, 0).getDate()
+        : 7);
 
   const isInPeriod = (dateStr) => {
     if (currentSummaryPeriod === 'year') return dateStr.startsWith(currentYearPrefix);
@@ -1942,9 +1953,10 @@ function renderSummary(period) {
       if (isInPeriod(dateStr) && info && counts[info.level] !== undefined) counts[info.level]++;
     });
     const totalEffort = counts.facil + counts.normal + counts.duro + counts.agotado;
+    const statusSuffix = isClosingDay ? '' : ' (mostrando último periodo cerrado)';
     effortEl.textContent = totalEffort === 0
-      ? 'Sensaciones: aún sin registros en este periodo.'
-      : `Sensaciones: 😊 ${counts.facil} · 💪 ${counts.normal} · 🥵 ${counts.duro} · 😵 ${counts.agotado}`;
+      ? `Sensaciones: aún sin registros en este periodo.${statusSuffix}`
+      : `Sensaciones: 😊 ${counts.facil} · 💪 ${counts.normal} · 🥵 ${counts.duro} · 😵 ${counts.agotado}${statusSuffix}`;
   }
 
   if (goldEl) {
@@ -1966,7 +1978,7 @@ function renderSummary(period) {
 
       goldEl.classList.remove('hidden');
       goldEl.innerHTML = `
-        <div class="summary-gold-title">✨ Tu Resumen de Oro ${now.getFullYear()}</div>
+        <div class="summary-gold-title">✨ Tu Resumen de Oro ${targetYear}</div>
         <div>${weightSummaryText}<br>Has desbloqueado <strong>${goalsDone} / ${goals.length} objetivos</strong> de tu lista de premios.</div>
       `;
     } else {
@@ -1983,7 +1995,7 @@ function renderSummary(period) {
         const dayName = new Date(y, m - 1, d).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' });
         highlightEl.classList.remove('hidden');
         highlightEl.innerHTML = `
-          <div class="summary-highlight-title">🏆 Tu día top de la semana</div>
+          <div class="summary-highlight-title">🏆 Tu día top de la semana ${isClosingDay ? '' : '(anterior)'}</div>
           <div>El <strong>${dayName}</strong> clavaste <strong>${bestPts} / ${habitsList.length} hábitos</strong>. ¡Intenta repetir esa misma organización de horarios!</div>
         `;
       } else highlightEl.classList.add('hidden');
@@ -1997,7 +2009,7 @@ function renderSummary(period) {
           : ' Piensa qué hiciste diferente en tu mejor semana para replicarlo en las demás.';
         highlightEl.classList.remove('hidden');
         highlightEl.innerHTML = `
-          <div class="summary-highlight-title">🏆 Tu semana perfecta del mes</div>
+          <div class="summary-highlight-title">🏆 Tu semana perfecta del mes ${isClosingDay ? '' : '(anterior)'}</div>
           <div>Fue la semana <strong>${bestWk}</strong> con <strong>${bestPts} puntos</strong>${entries.length > 1 ? ` (la más floja tuvo ${worstPts} pts)` : ''}.${extraExamNote}</div>
         `;
       } else highlightEl.classList.add('hidden');
@@ -2009,7 +2021,7 @@ function renderSummary(period) {
         const monthName = new Date(y, m - 1, 1).toLocaleDateString('es-ES', { month: 'long' });
         highlightEl.classList.remove('hidden');
         highlightEl.innerHTML = `
-          <div class="summary-highlight-title">🎉 Tu mes top del año</div>
+          <div class="summary-highlight-title">🎉 Tu mes top del año ${targetYear}</div>
           <div><strong>${monthName.charAt(0).toUpperCase() + monthName.slice(1)}</strong> fue tu mejor mes con <strong>${bestPts} puntos</strong> totales. ¡Gran constancia!</div>
         `;
       } else highlightEl.classList.add('hidden');
